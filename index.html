@@ -1,1 +1,3449 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AeroFlow Craft : AFC | ระบบจำลองพลศาสตร์ของไหลและห้องปฏิบัติการเรียนรู้การไหลของลมทางสถาปัตยกรรม</title>
 
+    <!-- Google Fonts: Loopless Modern Thai Sans-Serif & Monospace -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"IBM Plex Sans Thai"', '"Prompt"', 'sans-serif'],
+                        display: ['"Prompt"', '"IBM Plex Sans Thai"', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    },
+                    colors: {
+                        arch: {
+                            bg: '#0B0E14',
+                            card: '#131720',
+                            panel: '#1A202C',
+                            border: '#283142',
+                            orange: '#F97316',
+                            orangeHover: '#FB923C',
+                            cyan: '#06B6D4',
+                            emerald: '#10B981',
+                            text: '#E2E8F0',
+                            muted: '#94A3B8'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            background-color: #0B0E14;
+            color: #E2E8F0;
+            font-family: 'IBM Plex Sans Thai', 'Prompt', sans-serif;
+            overflow-x: hidden;
+        }
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0B0E14;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #283142;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #F97316;
+        }
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: #283142;
+            height: 5px;
+            border-radius: 4px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #F97316;
+            cursor: pointer;
+            border: 2px solid #0B0E14;
+            box-shadow: 0 0 8px rgba(249, 115, 22, 0.55);
+            transition: transform 0.12s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        #canvas-viewport {
+            position: relative;
+            width: 100%;
+            height: 480px;
+            min-height: 460px;
+            flex: 1 1 auto;
+            background-color: #080B10;
+            overflow: hidden;
+        }
+        @media (min-width: 640px) {
+            #canvas-viewport {
+                height: 530px;
+            }
+        }
+        @media (min-width: 1024px) {
+            #canvas-viewport {
+                height: 580px;
+            }
+        }
+        #cfd-canvas {
+            touch-action: none;
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col bg-arch-bg text-arch-text selection:bg-arch-orange selection:text-white">
+
+    <!-- Top Navigation Header -->
+    <header class="bg-arch-card border-b border-arch-border sticky top-0 z-40 px-3 sm:px-5 py-2.5 shadow-lg">
+        <div class="max-w-[1720px] mx-auto flex flex-wrap items-center justify-between gap-2">
+            <!-- Brand Identity -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-arch-orange to-amber-600 flex items-center justify-center text-white font-display font-bold text-base shadow-md shadow-arch-orange/25 shrink-0">
+                    AFC
+                </div>
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h1 class="font-display font-bold text-base sm:text-lg tracking-tight text-white">
+                            AeroFlow Craft <span class="text-arch-orange">: AFC</span>
+                        </h1>
+                        <span class="hidden xl:inline-block text-[10px] font-medium px-2 py-0.5 rounded-full bg-arch-orange/15 text-arch-orange border border-arch-orange/30" data-i18n="headerBadge">
+                            พลศาสตร์ของไหลเชิงคำนวณ ห้องปฏิบัติการเรียนรู้การไหลของลม และฝุ่นละออง PM 2.5
+                        </span>
+                    </div>
+                    <p class="text-[11px] text-arch-muted leading-tight" data-i18n="headerSub">
+                        ระบบจำลองการระบายอากาศตามธรรมชาติ สภาพแวดล้อมจุลภาค และการสอนปรากฏการณ์ทางอากาศพลศาสตร์
+                    </p>
+                </div>
+            </div>
+
+            <!-- Primary Workspace Mode Tabs & Utility Buttons -->
+            <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                <!-- Mode Switcher: Design Studio vs Wind Phenomena Teaching Lab -->
+                <div class="flex items-center bg-arch-bg p-1 rounded-xl border border-arch-border">
+                    <button id="tab-studio-mode" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-arch-orange text-white shadow-sm transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-compass-drafting"></i>
+                        <span data-i18n="tabStudio">สตูดิโอจำลองผัง</span>
+                    </button>
+                    <button id="tab-lab-mode" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-arch-muted hover:text-white transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-chalkboard-user text-arch-cyan"></i>
+                        <span data-i18n="tabTeachingLab">โหมดเรียนรู้ปรากฏการณ์ลม</span>
+                    </button>
+                </div>
+
+                <!-- Sketch-to-CFD Image Scanner -->
+                <button id="btn-open-scanner" class="px-3 py-2 rounded-xl bg-arch-panel hover:bg-arch-border text-xs font-semibold text-arch-cyan border border-arch-cyan/40 transition flex items-center gap-1.5 shadow-sm">
+                    <i class="fa-solid fa-camera-retro"></i>
+                    <span class="hidden sm:inline" data-i18n="btnScanner">สแกนแปลน / รูปตัด</span>
+                </button>
+
+                <!-- Studio Quests -->
+                <button id="btn-open-quests" class="px-3 py-2 rounded-xl bg-arch-panel hover:bg-arch-border text-xs font-semibold text-emerald-400 border border-emerald-500/40 transition flex items-center gap-1.5 shadow-sm">
+                    <i class="fa-solid fa-graduation-cap"></i>
+                    <span class="hidden md:inline" data-i18n="btnQuests">ภารกิจฝึกปฏิบัติ</span>
+                    <span id="quest-badge-count" class="px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-[10px] font-mono">0/4</span>
+                </button>
+
+                <!-- Bilingual Toggle (TH / EN) -->
+                <button id="btn-lang" class="px-2.5 py-2 rounded-xl bg-arch-panel hover:bg-arch-border text-xs font-semibold text-white border border-arch-border transition flex items-center gap-1">
+                    <i class="fa-solid fa-language text-arch-orange"></i>
+                    <span>TH/EN</span>
+                </button>
+
+                <!-- Export Summary PNG Card -->
+                <button id="btn-export-card" class="px-3 py-2 rounded-xl bg-arch-orange hover:bg-arch-orangeHover text-xs font-semibold text-white shadow-md shadow-arch-orange/25 transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-id-card"></i>
+                    <span class="hidden sm:inline" data-i18n="btnExportCard">บันทึกการ์ดสรุปผล</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main 3-Column Studio Workspace -->
+    <main class="flex-1 max-w-[1720px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+
+        <!-- LEFT SIDEBAR: Projection Plane, Real-Time Weather, Urban Context & Case Studies / Teaching Lab -->
+        <aside class="lg:col-span-4 xl:col-span-3 flex flex-col gap-3.5 order-2 lg:order-1">
+
+            <!-- DEDICATED WIND PHENOMENA TEACHING LAB PANEL -->
+            <div id="teaching-lab-panel" class="hidden bg-arch-card rounded-2xl p-3.5 border-2 border-arch-cyan/60 shadow-xl space-y-3">
+                <div class="flex items-center justify-between border-b border-arch-border pb-2">
+                    <div>
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-arch-cyan block" data-i18n="labBadge">ห้องปฏิบัติการการสอนเชิงโต้ตอบ</span>
+                        <h2 class="font-display font-bold text-sm text-white" data-i18n="labPanelTitle">ปรากฏการณ์การไหลของลมทางสถาปัตยกรรม</h2>
+                    </div>
+                    <i class="fa-solid fa-wind text-arch-cyan text-lg"></i>
+                </div>
+
+                <!-- Lesson Selector -->
+                <div>
+                    <label class="block text-[11px] text-arch-muted mb-1" data-i18n="labSelectLesson">เลือกบทเรียนปรากฏการณ์ทางอากาศพลศาสตร์:</label>
+                    <select id="select-teaching-lesson" class="w-full bg-arch-panel border border-arch-cyan/50 rounded-xl px-2.5 py-2 text-xs text-white font-medium focus:outline-none">
+                        <option value="venturi_aperture">1. กฎความต่อเนื่อง: รูเข้าใหญ่-รูออกเล็ก vs รูเข้าเล็ก-รูออกใหญ่</option>
+                        <option value="wingwall_fin">2. ครีบดักลมแนวตั้ง (Vertical Wing Walls) บนผนังด้านเดียว</option>
+                        <option value="diagonal_sweep">3. การระบายอากาศแนวทแยง vs แนวตรง (Diagonal Air Sweep)</option>
+                        <option value="stack_buoyancy">4. ปรากฏการณ์ปล่องลมร้อน (Thermal Stack Effect ในรูปตัด)</option>
+                        <option value="wind_shadow">5. เงาบังลมและระยะห่างอาคาร (Wind Shadow & Urban Canyon)</option>
+                    </select>
+                </div>
+
+                <!-- Interactive Experiment Controls Specific to Lesson -->
+                <div id="lab-interactive-controls" class="bg-arch-panel rounded-xl p-3 border border-arch-border space-y-2.5"></div>
+
+                <!-- Live Physics Measurement Comparison (Inlet vs Center vs Outlet) -->
+                <div class="bg-arch-bg rounded-xl p-2.5 border border-arch-border space-y-1.5">
+                    <div class="text-[10px] font-semibold text-arch-orange uppercase tracking-wider" data-i18n="labLiveReadout">ค่าความเร็วลมเปรียบเทียบตามแนวการไหล</div>
+                    <div class="grid grid-cols-3 gap-1.5 text-center">
+                        <div class="bg-arch-panel rounded-lg p-1.5 border border-arch-border">
+                            <span class="text-[9px] text-arch-muted block" data-i18n="labInletSpd">ช่องลมเข้า (Inlet)</span>
+                            <span id="lab-val-inlet" class="font-mono font-bold text-xs text-arch-cyan">2.40 m/s</span>
+                        </div>
+                        <div class="bg-arch-panel rounded-lg p-1.5 border border-arch-border">
+                            <span class="text-[9px] text-arch-muted block" data-i18n="labCenterSpd">กลางห้อง (Center)</span>
+                            <span id="lab-val-center" class="font-mono font-bold text-xs text-white">1.90 m/s</span>
+                        </div>
+                        <div class="bg-arch-panel rounded-lg p-1.5 border border-arch-border">
+                            <span class="text-[9px] text-arch-muted block" data-i18n="labOutletSpd">ช่องลมออก (Outlet)</span>
+                            <span id="lab-val-outlet" class="font-mono font-bold text-xs text-arch-orange">4.10 m/s</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Academic Explanation & Principle Summary -->
+                <div class="bg-arch-panel/80 rounded-xl p-3 border border-arch-border space-y-1.5 text-[11px]">
+                    <div class="font-bold text-emerald-400 flex items-center gap-1.5">
+                        <i class="fa-solid fa-book-open"></i>
+                        <span data-i18n="labPrincipleHeader">หลักการทางฟิสิกส์และการประยุกต์ใช้:</span>
+                    </div>
+                    <p id="lab-lesson-explanation" class="text-arch-text leading-relaxed"></p>
+                    <p id="lab-lesson-citation" class="text-[10px] text-arch-cyan italic pt-1 border-t border-arch-border/70"></p>
+                </div>
+            </div>
+
+            <!-- STANDARD STUDIO CONTROLS -->
+            <div id="studio-left-controls" class="flex flex-col gap-3.5">
+                <!-- 1. Projection View Mode (Plan Horizontal vs Section Vertical + Stack Effect) -->
+                <div class="bg-arch-card rounded-2xl p-3.5 border border-arch-border shadow-md">
+                    <div class="text-[11px] font-semibold text-arch-muted uppercase tracking-wider mb-2 flex items-center justify-between">
+                        <span><i class="fa-solid fa-layer-group text-arch-orange mr-1.5"></i><span data-i18n="projTitle">ระนาบการจำลองทางสถาปัตยกรรม</span></span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="btn-view-plan" class="p-2.5 rounded-xl border border-arch-orange bg-arch-orange/15 text-left transition flex flex-col gap-0.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold text-white" data-i18n="viewPlanTitle">มุมมองผังพื้น</span>
+                                <i class="fa-solid fa-border-all text-arch-orange text-xs"></i>
+                            </div>
+                            <span class="text-[10px] text-arch-muted" data-i18n="viewPlanSub">การไหลแนวราบ (Plan)</span>
+                        </button>
+                        <button id="btn-view-section" class="p-2.5 rounded-xl border border-arch-border bg-arch-panel hover:border-arch-muted/50 text-left transition flex flex-col gap-0.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold text-white" data-i18n="viewSectionTitle">มุมมองรูปตัด</span>
+                                <i class="fa-solid fa-arrows-up-down text-arch-cyan text-xs"></i>
+                            </div>
+                            <span class="text-[10px] text-arch-muted" data-i18n="viewSectionSub">การไหลแนวดิ่ง (Section)</span>
+                        </button>
+                    </div>
+
+                    <!-- Stack Effect Toggle for Section View -->
+                    <div id="stack-effect-box" class="mt-2.5 pt-2.5 border-t border-arch-border hidden">
+                        <label class="flex items-center justify-between cursor-pointer">
+                            <div>
+                                <span class="text-xs font-semibold text-amber-400 block" data-i18n="stackTitle">ปรากฏการณ์ปล่องลมร้อน (Stack Effect)</span>
+                                <span class="text-[10px] text-arch-muted" data-i18n="stackSub">แรงลอยตัวของอากาศร้อนสู่ช่องเปิดระดับสูง</span>
+                            </div>
+                            <input type="checkbox" id="chk-stack-effect" class="w-4 h-4 accent-arch-orange rounded cursor-pointer" checked>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 2. Real-Time Weather API & Wind Boundary Conditions -->
+                <div class="bg-arch-card rounded-2xl p-3.5 border border-arch-border shadow-md space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-[11px] font-semibold text-arch-muted uppercase tracking-wider">
+                            <i class="fa-solid fa-wind text-arch-cyan mr-1.5"></i><span data-i18n="windCondTitle">สภาพภูมิอากาศและทิศทางลม</span>
+                        </h2>
+                        <button id="btn-reset-fluid" class="text-[11px] text-arch-orange hover:underline flex items-center gap-1">
+                            <i class="fa-solid fa-rotate-right"></i> <span data-i18n="resetFluid">รีเซ็ตการไหล</span>
+                        </button>
+                    </div>
+
+                    <!-- Open-Meteo Real-Time Location Weather -->
+                    <div class="bg-arch-panel rounded-xl p-2.5 border border-arch-border space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-semibold text-white flex items-center gap-1.5">
+                                <i class="fa-solid fa-location-dot text-arch-orange"></i>
+                                <span data-i18n="realtimeWeatherLabel">ข้อมูลลมจริงตามพิกัด (Open-Meteo)</span>
+                            </span>
+                            <button id="btn-gps-weather" class="text-[10px] px-2 py-0.5 rounded bg-arch-cyan/15 text-arch-cyan border border-arch-cyan/30 hover:bg-arch-cyan/25 transition">
+                                <i class="fa-solid fa-crosshairs mr-1"></i>GPS
+                            </button>
+                        </div>
+                        <div class="flex gap-1.5">
+                            <select id="select-location" class="flex-1 bg-arch-bg border border-arch-border rounded-lg px-2 py-1.5 text-[11px] text-white focus:outline-none focus:border-arch-orange">
+                                <option value="13.8476,100.4932">นนทบุรี (มทร.สุวรรณภูมิ)</option>
+                                <option value="13.7563,100.5018">กรุงเทพมหานคร (เขตพระนคร)</option>
+                                <option value="18.7883,98.9853">จังหวัดเชียงใหม่ (แอ่งกระทะ)</option>
+                                <option value="12.6814,101.2816">จังหวัดระยอง (ชายฝั่งตะวันออก)</option>
+                                <option value="12.5684,99.9577">หัวหิน (ประจวบคีรีขันธ์)</option>
+                                <option value="14.4386,101.3724">เขาใหญ่ (นครราชสีมา)</option>
+                            </select>
+                            <button id="btn-fetch-weather" class="px-2.5 py-1.5 rounded-lg bg-arch-orange hover:bg-arch-orangeHover text-[11px] font-semibold text-white transition shrink-0">
+                                <span data-i18n="btnFetchWind">ดึงค่าลม</span>
+                            </button>
+                        </div>
+                        <div class="text-[10px] text-arch-muted flex items-center justify-between">
+                            <span id="weather-status-text">แหล่งข้อมูลเปิด Open-Meteo (CC BY 4.0)</span>
+                            <span id="weather-live-badge" class="hidden text-emerald-400 font-mono">● LIVE</span>
+                        </div>
+                    </div>
+
+                    <!-- Wind Speed Slider -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-arch-text font-medium" data-i18n="windSpeedLabel">ความเร็วลมอ้างอิง (V_ref)</span>
+                            <span id="val-wind-speed" class="font-mono font-bold text-arch-orange">4.0 m/s</span>
+                        </div>
+                        <input type="range" id="slider-wind-speed" min="0.5" max="12.0" step="0.5" value="4.0" class="w-full">
+                    </div>
+
+                    <!-- Wind Direction Slider & Monsoon Presets -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-arch-text font-medium" data-i18n="windDirLabel">ทิศทางลมปะทะ (Azimuth)</span>
+                            <span id="val-wind-dir" class="font-mono font-bold text-arch-cyan">270° (W)</span>
+                        </div>
+                        <input type="range" id="slider-wind-dir" min="0" max="355" step="5" value="270" class="w-full">
+                        <div class="grid grid-cols-3 gap-1.5 mt-2">
+                            <button class="monsoon-btn px-1.5 py-1.5 rounded-lg bg-arch-panel hover:bg-arch-border border border-arch-border text-[10px] text-center transition" data-angle="225">
+                                <span class="text-arch-orange font-bold block">SW 225°</span>
+                                <span class="text-arch-muted" data-i18n="monsoonSW">มรสุมฤดูฝน</span>
+                            </button>
+                            <button class="monsoon-btn px-1.5 py-1.5 rounded-lg bg-arch-panel hover:bg-arch-border border border-arch-border text-[10px] text-center transition" data-angle="45">
+                                <span class="text-arch-cyan font-bold block">NE 45°</span>
+                                <span class="text-arch-muted" data-i18n="monsoonNE">มรสุมฤดูหนาว</span>
+                            </button>
+                            <button class="monsoon-btn px-1.5 py-1.5 rounded-lg bg-arch-panel hover:bg-arch-border border border-arch-border text-[10px] text-center transition" data-angle="270">
+                                <span class="text-white font-bold block">W 270°</span>
+                                <span class="text-arch-muted" data-i18n="windLeftRight">ซ้าย → ขวา</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. Urban Context Density & PM2.5 Emission -->
+                <div class="bg-arch-card rounded-2xl p-3.5 border border-arch-border shadow-md space-y-2.5">
+                    <h2 class="text-[11px] font-semibold text-arch-muted uppercase tracking-wider">
+                        <i class="fa-solid fa-city text-arch-orange mr-1.5"></i><span data-i18n="contextTitle">บริบทสิ่งกีดขวางและความหนาแน่นเมือง</span>
+                    </h2>
+                    <select id="select-urban-context" class="w-full bg-arch-panel border border-arch-border rounded-xl px-2.5 py-2 text-xs text-white focus:outline-none focus:border-arch-orange">
+                        <option value="open" data-i18n="ctxOpen">1. พื้นที่โล่งชานเมือง (Open Terrain)</option>
+                        <option value="low" data-i18n="ctxLow">2. พักอาศัยหนาแน่นต่ำ (Low-Density)</option>
+                        <option value="medium" data-i18n="ctxMed">3. พาณิชยกรรมหนาแน่นปานกลาง (Urban Canyon)</option>
+                        <option value="high" data-i18n="ctxHigh">4. อาคารสูงหนาแน่นสูง (High-Density Core)</option>
+                    </select>
+                    <div class="flex items-center justify-between pt-1">
+                        <span class="text-[11px] text-arch-text" data-i18n="ambientPmLabel">ปล่อยฝุ่น PM 2.5 จากขอบเขตด้านรับลม</span>
+                        <input type="checkbox" id="chk-ambient-pm" class="w-4 h-4 accent-arch-orange rounded cursor-pointer" checked>
+                    </div>
+                </div>
+
+                <!-- 4. Architectural Case Studies Library -->
+                <div class="bg-arch-card rounded-2xl p-3.5 border border-arch-border shadow-md space-y-2.5">
+                    <h2 class="text-[11px] font-semibold text-arch-muted uppercase tracking-wider">
+                        <i class="fa-solid fa-book-bookmark text-arch-cyan mr-1.5"></i><span data-i18n="caseStudyTitle">คลังกรณีศึกษาและทฤษฎีอ้างอิง</span>
+                    </h2>
+                    <select id="select-case-study" class="w-full bg-arch-panel border border-arch-border rounded-xl px-2.5 py-2 text-xs text-white focus:outline-none focus:border-arch-orange"></select>
+                    <div class="bg-arch-panel/90 rounded-xl p-3 border border-arch-border space-y-1.5 text-[11px]">
+                        <div id="case-category-tag" class="inline-block px-2 py-0.5 rounded bg-arch-orange/15 text-arch-orange font-semibold text-[10px]"></div>
+                        <h3 id="case-title" class="font-bold text-white text-xs leading-snug"></h3>
+                        <p id="case-theory" class="text-arch-muted leading-relaxed"></p>
+                        <div class="pt-1.5 border-t border-arch-border/80 text-[10px] text-arch-cyan italic" id="case-citation"></div>
+                    </div>
+                </div>
+            </div>
+
+        </aside>
+
+        <!-- CENTER COLUMN: 1:1 Aspect Ratio Viewport, Separated Layer Controls & Parametric Object Builder -->
+        <section class="lg:col-span-8 xl:col-span-6 flex flex-col gap-3 order-1 lg:order-2">
+
+            <!-- Separated, Uncluttered Visualization Layer Switcher -->
+            <div class="bg-arch-card rounded-2xl p-2.5 border border-arch-border shadow-md flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                    <button class="vis-btn active px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-arch-orange text-white shadow-sm transition flex items-center gap-1.5" data-vis="streamlines">
+                        <i class="fa-solid fa-wind"></i>
+                        <span data-i18n="visStream">เส้นกระแสลมและลูกศร</span>
+                    </button>
+                    <button class="vis-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-arch-panel text-arch-muted hover:text-white border border-arch-border transition flex items-center gap-1.5" data-vis="velocity">
+                        <i class="fa-solid fa-gauge-high"></i>
+                        <span data-i18n="visVelocity">แถบสีความเร็วลม</span>
+                    </button>
+                    <button class="vis-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-arch-panel text-arch-muted hover:text-white border border-arch-border transition flex items-center gap-1.5" data-vis="pressure">
+                        <i class="fa-solid fa-compress-arrows-alt"></i>
+                        <span data-i18n="visPressure">สนามความดันลม ±Pa</span>
+                    </button>
+                    <button class="vis-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-arch-panel text-arch-muted hover:text-white border border-arch-border transition flex items-center gap-1.5" data-vis="pm25">
+                        <i class="fa-solid fa-smog"></i>
+                        <span data-i18n="visPM25">การกระจายฝุ่น PM 2.5</span>
+                    </button>
+                </div>
+
+                <!-- Optional Vector Arrows Overlay Toggle + Pan Mode Toggle + Play/Pause -->
+                <div class="flex items-center gap-1.5">
+                    <label class="flex items-center gap-1.5 text-[11px] text-arch-text bg-arch-panel px-2.5 py-1.5 rounded-xl border border-arch-border cursor-pointer select-none">
+                        <input type="checkbox" id="chk-show-arrows" class="accent-arch-cyan rounded cursor-pointer" checked>
+                        <span data-i18n="toggleArrows">ลูกศรเวกเตอร์</span>
+                    </label>
+                    <button id="btn-pan-mode" class="px-2.5 py-1.5 rounded-xl bg-arch-panel hover:bg-arch-border border border-arch-border text-[11px] text-arch-muted hover:text-white transition flex items-center gap-1" title="โหมดเลื่อนดูพื้นที่ (Pan Mode)">
+                        <i class="fa-solid fa-hand"></i>
+                        <span class="hidden sm:inline" data-i18n="btnPan">เลื่อนจอ</span>
+                    </button>
+                    <button id="btn-play-pause" class="w-8 h-8 rounded-xl bg-arch-panel hover:bg-arch-border border border-arch-border text-white flex items-center justify-center transition" title="Play / Pause">
+                        <i id="icon-play-pause" class="fa-solid fa-pause text-xs"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Parametric Architectural Component Placer & Property Inspector -->
+            <div class="bg-arch-card rounded-2xl p-2.5 border border-arch-border shadow-md space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-[11px] font-semibold text-arch-muted uppercase tracking-wider flex items-center gap-1.5">
+                        <i class="fa-solid fa-cubes text-arch-orange"></i>
+                        <span data-i18n="addObjTitle">เพิ่มชิ้นส่วนสถาปัตยกรรม (คลิกเพื่อวางบนผัง และลากปรับขนาดได้):</span>
+                    </span>
+                    <button id="btn-clear-objects" class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-arch-panel hover:bg-rose-500/20 text-arch-muted hover:text-rose-400 border border-arch-border transition">
+                        <i class="fa-solid fa-trash-can mr-1"></i><span data-i18n="btnClear">ล้างวัตถุทั้งหมด</span>
+                    </button>
+                </div>
+
+                <!-- Discrete Architectural Object Addition Buttons -->
+                <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+                    <button class="add-obj-btn p-2 rounded-xl border border-arch-border bg-arch-panel hover:border-arch-orange hover:bg-arch-orange/10 text-center transition flex flex-col items-center gap-1" data-type="wall">
+                        <i class="fa-solid fa-square text-slate-300 text-xs"></i>
+                        <span class="text-[10px] font-medium text-white leading-tight" data-i18n="objWall">+ ผนัง/มวลอาคาร</span>
+                    </button>
+                    <button class="add-obj-btn p-2 rounded-xl border border-arch-border bg-arch-panel hover:border-arch-cyan hover:bg-arch-cyan/10 text-center transition flex flex-col items-center gap-1" data-type="opening">
+                        <i class="fa-solid fa-door-open text-arch-cyan text-xs"></i>
+                        <span class="text-[10px] font-medium text-white leading-tight" data-i18n="objOpening">+ ช่องเปิด/หน้าต่าง</span>
+                    </button>
+                    <button class="add-obj-btn p-2 rounded-xl border border-arch-border bg-arch-panel hover:border-amber-400 hover:bg-amber-400/10 text-center transition flex flex-col items-center gap-1" data-type="wingwall">
+                        <i class="fa-solid fa-shield-halved text-amber-400 text-xs"></i>
+                        <span class="text-[10px] font-medium text-white leading-tight" data-i18n="objWing">+ ครีบดักลมแนวตั้ง</span>
+                    </button>
+                    <button class="add-obj-btn p-2 rounded-xl border border-arch-border bg-arch-panel hover:border-emerald-400 hover:bg-emerald-400/10 text-center transition flex flex-col items-center gap-1" data-type="tree">
+                        <i class="fa-solid fa-tree text-emerald-400 text-xs"></i>
+                        <span class="text-[10px] font-medium text-white leading-tight" data-i18n="objTree">+ ต้นไม้เรขาคณิต</span>
+                    </button>
+                    <button class="add-obj-btn p-2 rounded-xl border border-arch-border bg-arch-panel hover:border-teal-300 hover:bg-teal-300/10 text-center transition flex flex-col items-center gap-1" data-type="louver">
+                        <i class="fa-solid fa-bars-staggered text-teal-300 text-xs"></i>
+                        <span class="text-[10px] font-medium text-white leading-tight" data-i18n="objLouver">+ แผงกรองฝุ่น</span>
+                    </button>
+                    <button class="add-obj-btn p-2 rounded-xl border border-arch-border bg-arch-panel hover:border-rose-400 hover:bg-rose-400/10 text-center transition flex flex-col items-center gap-1" data-type="pmsource">
+                        <i class="fa-solid fa-road text-rose-400 text-xs"></i>
+                        <span class="text-[10px] font-medium text-white leading-tight" data-i18n="objRoad">+ แนวถนนฝุ่น</span>
+                    </button>
+                </div>
+
+                <!-- Selected Object Parametric Property Inspector -->
+                <div id="object-inspector" class="hidden pt-2 border-t border-arch-border bg-arch-bg/80 rounded-xl p-2.5 space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-arch-orange flex items-center gap-1.5">
+                            <i class="fa-solid fa-sliders"></i>
+                            <span id="insp-obj-name">ผนัง / มวลอาคาร</span>
+                        </span>
+                        <div class="flex items-center gap-1.5">
+                            <button id="btn-dup-obj" class="px-2 py-1 rounded-lg bg-arch-panel hover:bg-arch-border text-[10px] text-arch-cyan border border-arch-border transition">
+                                <i class="fa-solid fa-copy mr-1"></i><span data-i18n="btnDup">ทำซ้ำ</span>
+                            </button>
+                            <button id="btn-del-obj" class="px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-[10px] text-rose-400 border border-rose-500/30 transition">
+                                <i class="fa-solid fa-trash mr-1"></i><span data-i18n="btnDel">ลบชิ้นนี้</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Coordinates X, Y & Dimensions W, H, Angle, Porosity -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                        <div>
+                            <div class="flex justify-between mb-0.5">
+                                <span class="text-arch-muted">พิกัด X:</span>
+                                <span id="insp-val-x" class="font-mono text-white">30.0 m</span>
+                            </div>
+                            <input type="range" id="insp-slider-x" min="1" max="59" step="0.5" value="30" class="w-full">
+                        </div>
+                        <div>
+                            <div class="flex justify-between mb-0.5">
+                                <span class="text-arch-muted">พิกัด Y:</span>
+                                <span id="insp-val-y" class="font-mono text-white">20.0 m</span>
+                            </div>
+                            <input type="range" id="insp-slider-y" min="1" max="39" step="0.5" value="20" class="w-full">
+                        </div>
+                        <div>
+                            <div class="flex justify-between mb-0.5">
+                                <span class="text-arch-muted" data-i18n="inspWidth">กว้าง (W):</span>
+                                <span id="insp-val-w" class="font-mono text-white">8.0 m</span>
+                            </div>
+                            <input type="range" id="insp-slider-w" min="1" max="45" step="0.5" value="8" class="w-full">
+                        </div>
+                        <div>
+                            <div class="flex justify-between mb-0.5">
+                                <span class="text-arch-muted" data-i18n="inspHeight">ยาว/สูง (H):</span>
+                                <span id="insp-val-h" class="font-mono text-white">5.0 m</span>
+                            </div>
+                            <input type="range" id="insp-slider-h" min="1" max="38" step="0.5" value="5" class="w-full">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px] pt-1 border-t border-arch-border/50">
+                        <div id="insp-angle-wrap">
+                            <div class="flex justify-between mb-0.5">
+                                <span class="text-arch-muted" data-i18n="inspAngle">มุมหมุน (Rotation):</span>
+                                <span id="insp-val-angle" class="font-mono text-arch-cyan">0°</span>
+                            </div>
+                            <input type="range" id="insp-slider-angle" min="-90" max="90" step="5" value="0" class="w-full">
+                        </div>
+                        <div id="insp-porosity-wrap" class="hidden">
+                            <div class="flex justify-between mb-0.5">
+                                <span class="text-arch-muted" data-i18n="inspPorosity">ความโปร่ง (Porosity):</span>
+                                <span id="insp-val-porosity" class="font-mono text-emerald-400">50%</span>
+                            </div>
+                            <input type="range" id="insp-slider-porosity" min="30" max="70" step="5" value="50" class="w-full">
+                        </div>
+                        <div id="insp-tree-shape-wrap" class="hidden">
+                            <span class="text-arch-muted block mb-0.5" data-i18n="treeShapeLabel">รูปทรงเรือนยอด (รูปตัด):</span>
+                            <select id="insp-tree-shape" class="w-full bg-arch-panel border border-arch-border rounded-lg px-2 py-1 text-[11px] text-white">
+                                <option value="sphere" data-i18n="treeSphere">ทรงกลม (Spherical)</option>
+                                <option value="cone" data-i18n="treeCone">ทรงกรวย (Conical)</option>
+                                <option value="spreading" data-i18n="treeSpread">ทรงพุ่มแผ่กว้าง (Spreading)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main 1:1 True-Aspect-Ratio Interactive CFD Viewport -->
+            <div class="relative bg-arch-card rounded-2xl border border-arch-border shadow-xl overflow-hidden flex flex-col">
+
+                <!-- Top-Left Compass & Active Mode HUD -->
+                <div class="absolute top-3 left-3 z-10 pointer-events-none flex items-center gap-2">
+                    <div class="bg-arch-bg/90 backdrop-blur-md border border-arch-border rounded-xl p-2 flex items-center gap-2.5 shadow-lg">
+                        <div class="relative w-9 h-9 rounded-full border border-arch-border bg-arch-panel flex items-center justify-center shrink-0">
+                            <span class="absolute top-0.5 text-[7px] font-bold text-arch-orange">N</span>
+                            <div id="compass-needle" class="w-0.5 h-6 bg-gradient-to-t from-arch-cyan to-arch-orange rounded-full transition-transform duration-200" style="transform: rotate(270deg);">
+                                <div class="w-2 h-2 border-t-2 border-l-2 border-arch-orange rotate-45 -ml-[3px] -mt-[1px]"></div>
+                            </div>
+                        </div>
+                        <div class="text-[11px]">
+                            <div class="font-bold text-white flex items-center gap-1.5">
+                                <span id="hud-proj-badge" class="text-arch-orange">PLAN VIEW</span>
+                                <span class="text-arch-muted">|</span>
+                                <span id="hud-wind-badge" class="font-mono">4.0 m/s @ 270°</span>
+                            </div>
+                            <div id="hud-vis-desc" class="text-[10px] text-arch-muted">
+                                เส้นกระแสลมต่อเนื่องและลูกศรแสดงทิศทางความเร็ว
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Top-Right Floating Zoom & Reset Controls -->
+                <div class="absolute top-3 right-3 z-10 flex flex-col gap-1.5 bg-arch-bg/90 backdrop-blur-md border border-arch-border rounded-xl p-1.5 shadow-lg">
+                    <button id="btn-zoom-in" class="w-8 h-8 rounded-lg bg-arch-panel hover:bg-arch-border text-white flex items-center justify-center transition" title="ซูมเข้า (Zoom In)">
+                        <i class="fa-solid fa-magnifying-glass-plus text-xs"></i>
+                    </button>
+                    <div id="zoom-level-text" class="text-[10px] font-mono text-center text-arch-cyan font-bold py-0.5">100%</div>
+                    <button id="btn-zoom-out" class="w-8 h-8 rounded-lg bg-arch-panel hover:bg-arch-border text-white flex items-center justify-center transition" title="ซูมออก (Zoom Out)">
+                        <i class="fa-solid fa-magnifying-glass-minus text-xs"></i>
+                    </button>
+                    <button id="btn-zoom-reset" class="w-8 h-8 rounded-lg bg-arch-panel hover:bg-arch-orange text-arch-muted hover:text-white flex items-center justify-center transition" title="จัดกึ่งกลางพอดีจอ (100% Fit)">
+                        <i class="fa-solid fa-expand text-xs"></i>
+                    </button>
+                </div>
+
+                <!-- Explicit Non-Zero Height Canvas Viewport Container -->
+                <div id="canvas-viewport">
+                    <canvas id="cfd-canvas"></canvas>
+                </div>
+
+                <!-- Clean, Non-Overlapping Legend Bar -->
+                <div class="bg-arch-bg/95 border-t border-arch-border px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <div class="flex items-center gap-2 flex-1 min-w-[230px]">
+                        <span id="legend-label" class="font-semibold text-arch-muted whitespace-nowrap">ความเร็วกระแสลม (m/s):</span>
+                        <div class="flex-1 max-w-xs flex flex-col">
+                            <div id="legend-bar" class="h-2.5 w-full rounded-full" style="background: linear-gradient(to right, #38bdf8, #34d399, #facc15, #f97316);"></div>
+                            <div id="legend-scale" class="flex justify-between text-[9px] font-mono text-arch-muted mt-0.5">
+                                <span>0.0</span><span>1.5</span><span>3.0</span><span>4.5</span><span>6.0+</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="text-[10px] text-arch-muted flex items-center gap-3">
+                        <span><i class="fa-solid fa-arrow-pointer text-arch-orange mr-1"></i><span data-i18n="hintDragObj">คลิกเลือกวัตถุเพื่อลากย้ายหรือดึงมุมปรับขนาด</span></span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- RIGHT SIDEBAR: Performance Metrics, Point Anemometer Probe & Automated Design Critique -->
+        <aside class="lg:col-span-12 xl:col-span-3 flex flex-col gap-3.5 order-3">
+
+            <!-- 1. Architectural Performance Metrics (3 Core Indicators) -->
+            <div class="bg-arch-card rounded-2xl p-3.5 border border-arch-border shadow-md space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-[11px] font-semibold text-arch-muted uppercase tracking-wider">
+                        <i class="fa-solid fa-chart-line text-arch-orange mr-1.5"></i><span data-i18n="perfTitle">ตัวชี้วัดสมรรถนะทางสถาปัตยกรรม</span>
+                    </h2>
+                    <button id="btn-set-baseline" class="text-[10px] font-semibold px-2 py-0.5 rounded bg-arch-panel hover:bg-arch-border text-arch-cyan border border-arch-border transition">
+                        <i class="fa-solid fa-bookmark mr-1"></i><span data-i18n="btnBaseline">ตั้งค่าฐาน</span>
+                    </button>
+                </div>
+
+                <!-- Metric 1: ACH vs Standard -->
+                <div class="bg-arch-panel rounded-xl p-2.5 border border-arch-border">
+                    <div class="flex justify-between items-center text-[11px]">
+                        <span class="text-arch-muted" data-i18n="metricACHLabel">อัตราการหมุนเวียนอากาศ (ACH)</span>
+                        <span id="ach-status-tag" class="text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-400">ผ่านเกณฑ์</span>
+                    </div>
+                    <div class="flex items-baseline justify-between mt-1">
+                        <div>
+                            <span id="metric-ach-val" class="text-lg font-display font-bold text-white font-mono">10.4</span>
+                            <span class="text-[11px] text-arch-orange font-semibold ml-1">ครั้ง/ชม.</span>
+                        </div>
+                        <span class="text-[10px] text-arch-muted" data-i18n="achBenchmark">เกณฑ์ห้องเรียน: 6–12 ACH</span>
+                    </div>
+                    <div class="w-full h-1.5 bg-arch-bg rounded-full mt-1.5 overflow-hidden">
+                        <div id="bar-ach" class="h-full bg-arch-orange rounded-full transition-all duration-300" style="width: 68%;"></div>
+                    </div>
+                </div>
+
+                <!-- Metric 2: Stagnation Zone % (< 0.2 m/s) -->
+                <div class="bg-arch-panel rounded-xl p-2.5 border border-arch-border">
+                    <div class="flex justify-between items-center text-[11px]">
+                        <span class="text-arch-muted" data-i18n="metricStagLabel">สัดส่วนพื้นที่อับลม (&lt; 0.2 m/s)</span>
+                        <span id="metric-stag-val" class="font-mono font-bold text-arch-cyan text-sm">18.5%</span>
+                    </div>
+                    <div class="w-full h-1.5 bg-arch-bg rounded-full mt-1.5 overflow-hidden">
+                        <div id="bar-stag" class="h-full bg-arch-cyan rounded-full transition-all duration-300" style="width: 18.5%;"></div>
+                    </div>
+                </div>
+
+                <!-- Metric 3: PM2.5 Reduction / Concentration -->
+                <div class="bg-arch-panel rounded-xl p-2.5 border border-arch-border">
+                    <div class="flex justify-between items-center text-[11px]">
+                        <span class="text-arch-muted" data-i18n="metricPMLabel">ดัชนีการลดการสะสมฝุ่น PM 2.5</span>
+                        <span id="metric-pm-val" class="font-mono font-bold text-emerald-400 text-sm">+24.0%</span>
+                    </div>
+                    <div class="flex justify-between text-[10px] text-arch-muted mt-1">
+                        <span data-i18n="pmAvgLabel">ความเข้มข้นเฉลี่ยในพื้นที่:</span>
+                        <span id="metric-pm-ug" class="font-mono text-white">28.4 µg/m³</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. Interactive Point Anemometer Probe (Drag directly on canvas) -->
+            <div class="bg-arch-card rounded-2xl p-3.5 border border-arch-border shadow-md space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-[11px] font-semibold text-arch-muted uppercase tracking-wider">
+                        <i class="fa-solid fa-satellite-dish text-arch-cyan mr-1.5"></i><span data-i18n="probeTitle">หัววัดค่าอากาศเฉพาะจุด (ลากย้ายได้)</span>
+                    </h2>
+                    <span id="probe-pos-label" class="text-[10px] font-mono bg-arch-panel px-2 py-0.5 rounded text-arch-cyan border border-arch-border">X:30.0m Y:20.0m</span>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2 text-center">
+                    <div class="bg-arch-panel rounded-xl p-2 border border-arch-border">
+                        <div class="text-[10px] text-arch-muted" data-i18n="probeVel">ความเร็วลม</div>
+                        <div id="probe-vel-val" class="text-sm font-mono font-bold text-white mt-0.5">2.45</div>
+                        <div class="text-[9px] text-arch-orange">m/s</div>
+                    </div>
+                    <div class="bg-arch-panel rounded-xl p-2 border border-arch-border">
+                        <div class="text-[10px] text-arch-muted" data-i18n="probePress">ความดัน (Cp)</div>
+                        <div id="probe-press-val" class="text-sm font-mono font-bold text-arch-cyan mt-0.5">+1.8 Pa</div>
+                        <div id="probe-cp-val" class="text-[9px] text-arch-muted">Cp: +0.25</div>
+                    </div>
+                    <div class="bg-arch-panel rounded-xl p-2 border border-arch-border">
+                        <div class="text-[10px] text-arch-muted" data-i18n="probePM">ฝุ่น PM 2.5</div>
+                        <div id="probe-pm-val" class="text-sm font-mono font-bold text-rose-400 mt-0.5">24</div>
+                        <div class="text-[9px] text-arch-muted">µg/m³</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. Automated Architectural Design Critique -->
+            <div class="bg-arch-card rounded-2xl p-3.5 border border-arch-border shadow-md space-y-2 flex-1">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-[11px] font-semibold text-white flex items-center gap-1.5">
+                        <i class="fa-solid fa-lightbulb text-amber-400"></i>
+                        <span data-i18n="critiqueTitle">ข้อเสนอแนะเชิงออกแบบอัตโนมัติ</span>
+                    </h2>
+                    <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 font-medium">Design Critique</span>
+                </div>
+                <div id="critique-list" class="space-y-2 text-[11px] text-arch-text leading-relaxed"></div>
+            </div>
+
+        </aside>
+    </main>
+
+    <!-- Academic Footer & Disclaimer -->
+    <footer class="bg-arch-card border-t border-arch-border mt-auto py-3 px-4">
+        <div class="max-w-[1720px] mx-auto flex flex-col md:flex-row items-center justify-between gap-2 text-[11px] text-arch-muted">
+            <div class="text-center md:text-left">
+                <span class="font-semibold text-white">AeroFlow Craft : AFC</span> (ArchCraft Studio Ecosystem) —
+                <span data-i18n="footerCredit">พัฒนาเพื่อการศึกษาโดย อาจารย์ณัชชา โลหะพิริยกุล สาขาวิชาสถาปัตยกรรม มหาวิทยาลัยเทคโนโลยีราชมงคลสุวรรณภูมิ</span>
+            </div>
+            <div class="text-[10px] text-arch-muted/85 text-center md:text-right" data-i18n="footerDisclaimer">
+                *หมายเหตุ: เป็นการจำลองพลศาสตร์ของไหล 2 มิติเบื้องต้นเพื่อการศึกษาและการออกแบบแนวความคิด ไม่สามารถใช้ทดแทนการวิเคราะห์ CFD 3 มิติเต็มรูปแบบในงานวิศวกรรมขั้นรายละเอียดได้
+            </div>
+        </div>
+    </footer>
+
+    <!-- MODAL 1: Sketch-to-CFD Plan & Section Image Scanner -->
+    <div id="modal-scanner" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-5">
+        <div class="bg-arch-card border border-arch-border rounded-2xl max-w-2xl w-full p-4 sm:p-5 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-arch-border pb-3">
+                <div>
+                    <h3 class="font-display font-bold text-base text-white flex items-center gap-2">
+                        <i class="fa-solid fa-camera-retro text-arch-cyan"></i>
+                        <span data-i18n="scanModalTitle">ระบบสแกนเส้นแปลนและรูปตัดเข้าสู่แบบจำลอง (Sketch-to-CFD)</span>
+                    </h3>
+                    <p class="text-[11px] text-arch-muted" data-i18n="scanModalSub">รองรับการเลือกภาพจากคลังภาพหรือถ่ายภาพสมุดสเก็ตช์ เพื่อแปลงเป็นผนังอาคารที่แก้ไขได้ในระบบ</p>
+                </div>
+                <button id="btn-close-scanner" class="w-8 h-8 rounded-lg bg-arch-panel text-arch-muted hover:text-white flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <label class="cursor-pointer p-3 rounded-xl bg-arch-panel hover:bg-arch-border border border-dashed border-arch-cyan/50 text-center transition flex flex-col items-center justify-center gap-1">
+                    <i class="fa-solid fa-image text-arch-cyan text-lg"></i>
+                    <span class="text-xs font-semibold text-white" data-i18n="scanUploadBtn">เลือกภาพแปลน / รูปตัดจากคลังภาพ</span>
+                    <span class="text-[10px] text-arch-muted">PNG, JPG, WEBP</span>
+                    <input type="file" id="input-scan-file" accept="image/*" class="hidden">
+                </label>
+
+                <label class="cursor-pointer p-3 rounded-xl bg-arch-panel hover:bg-arch-border border border-dashed border-arch-orange/50 text-center transition flex flex-col items-center justify-center gap-1">
+                    <i class="fa-solid fa-camera text-arch-orange text-lg"></i>
+                    <span class="text-xs font-semibold text-white" data-i18n="scanCameraBtn">เปิดกล้องถ่ายภาพแบบร่างหน้างาน</span>
+                    <span class="text-[10px] text-arch-muted" data-i18n="scanCameraHint">แนะนำให้ถ่ายตรงตั้งฉากกับกระดาษ</span>
+                    <input type="file" id="input-scan-camera" accept="image/*" capture="environment" class="hidden">
+                </label>
+            </div>
+
+            <div class="bg-arch-panel rounded-xl p-3 border border-arch-border space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-arch-text font-medium" data-i18n="scanThreshLabel">ความไวในการจับเส้นผนัง (Wall Threshold)</span>
+                            <span id="val-scan-thresh" class="font-mono text-arch-orange font-bold">135</span>
+                        </div>
+                        <input type="range" id="slider-scan-thresh" min="40" max="230" value="135" class="w-full">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs text-arch-text font-medium mb-1" data-i18n="scanTargetViewLabel">กำหนดระนาบของภาพที่สแกน</label>
+                        <select id="select-scan-view" class="w-full bg-arch-bg border border-arch-border rounded-lg px-2.5 py-1.5 text-xs text-white">
+                            <option value="plan" data-i18n="scanOptPlan">ผังพื้น (Plan View - การไหลแนวราบ)</option>
+                            <option value="section" data-i18n="scanOptSection">รูปตัด (Section View - การไหลแนวดิ่ง)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <button id="btn-scan-despeckle" class="px-3 py-1.5 rounded-lg bg-arch-bg hover:bg-arch-border border border-arch-border text-xs text-arch-cyan font-medium transition">
+                        <i class="fa-solid fa-broom mr-1"></i><span data-i18n="scanDespeckle">ลบจุดรบกวนอัตโนมัติ (Clean Noise)</span>
+                    </button>
+                    <label class="flex items-center gap-2 text-xs text-arch-muted cursor-pointer">
+                        <input type="checkbox" id="chk-scan-invert" class="accent-arch-orange rounded">
+                        <span data-i18n="scanInvert">กลับสีเส้นขาวบนพื้นดำ (Invert)</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="bg-[#080A0F] rounded-xl border border-arch-border p-2 flex flex-col items-center">
+                <span class="text-[10px] text-arch-muted mb-1" data-i18n="scanPreviewCaption">ตัวอย่างเส้นขอบเขตผนัง 2 มิติที่ตรวจจับได้ (สีส้ม = ผนังทึบขวางลม)</span>
+                <canvas id="scan-preview-canvas" width="240" height="160" class="w-full max-w-md h-auto rounded border border-arch-border bg-black"></canvas>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-2 border-t border-arch-border">
+                <button id="btn-cancel-scanner" class="px-4 py-2 rounded-xl bg-arch-panel hover:bg-arch-border text-xs font-medium text-arch-muted">
+                    <span data-i18n="btnCancel">ยกเลิก</span>
+                </button>
+                <button id="btn-apply-scan" class="px-4 py-2 rounded-xl bg-arch-orange hover:bg-arch-orangeHover text-xs font-semibold text-white shadow-md">
+                    <i class="fa-solid fa-check mr-1"></i><span data-i18n="btnApplyScan">นำเข้าสู่พื้นที่จำลอง CFD</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 2: Interactive Studio Quests -->
+    <div id="modal-quests" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-5">
+        <div class="bg-arch-card border border-arch-border rounded-2xl max-w-xl w-full p-4 sm:p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-arch-border pb-3">
+                <div>
+                    <h3 class="font-display font-bold text-base text-white flex items-center gap-2">
+                        <i class="fa-solid fa-graduation-cap text-emerald-400"></i>
+                        <span data-i18n="questModalTitle">ภารกิจฝึกปฏิบัติการออกแบบเชิงโต้ตอบ (Studio Quests)</span>
+                    </h3>
+                    <p class="text-[11px] text-arch-muted" data-i18n="questModalSub">ฝึกแก้ปัญหาการระบายอากาศและจุดสะสมฝุ่น PM 2.5 ด้วยหลักการทางสถาปัตยกรรม</p>
+                </div>
+                <button id="btn-close-quests" class="w-8 h-8 rounded-lg bg-arch-panel text-arch-muted hover:text-white flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div id="quests-container" class="space-y-3"></div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Banner -->
+    <div id="toast-banner" class="fixed bottom-5 right-5 z-50 bg-arch-card border border-arch-orange text-white px-4 py-3 rounded-xl shadow-2xl text-xs font-medium flex items-center gap-2.5 translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <i class="fa-solid fa-circle-check text-arch-orange text-base"></i>
+        <span id="toast-message"></span>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * AeroFlow Craft : AFC (ArchCraft Studio Ecosystem)
+         * Developed by Ajarn Natcha Lohapiriyakul, Dept. of Architecture, RMUTSB
+         * ============================================================================
+         */
+
+        // --- 1. Bilingual Academic Localization (Formal Architectural Thai & English) ---
+        const LANG = {
+            th: {
+                headerBadge: "พลศาสตร์ของไหลเชิงคำนวณ ห้องปฏิบัติการเรียนรู้การไหลของลม และฝุ่นละออง PM 2.5",
+                headerSub: "ระบบจำลองการระบายอากาศตามธรรมชาติ สภาพแวดล้อมจุลภาค และการสอนปรากฏการณ์ทางอากาศพลศาสตร์",
+                tabStudio: "สตูดิโอจำลองผัง",
+                tabTeachingLab: "โหมดเรียนรู้ปรากฏการณ์ลม",
+                btnScanner: "สแกนแปลน / รูปตัด",
+                btnQuests: "ภารกิจฝึกปฏิบัติ",
+                btnExportCard: "บันทึกการ์ดสรุปผล",
+                labBadge: "ห้องปฏิบัติการการสอนเชิงโต้ตอบ",
+                labPanelTitle: "ปรากฏการณ์การไหลของลมทางสถาปัตยกรรม",
+                labSelectLesson: "เลือกบทเรียนปรากฏการณ์ทางอากาศพลศาสตร์:",
+                labLiveReadout: "ค่าความเร็วลมเปรียบเทียบตามแนวการไหล",
+                labInletSpd: "ช่องลมเข้า (Inlet)",
+                labCenterSpd: "กลางห้อง (Center)",
+                labOutletSpd: "ช่องลมออก (Outlet)",
+                labPrincipleHeader: "หลักการทางฟิสิกส์และการประยุกต์ใช้:",
+                projTitle: "ระนาบการจำลองทางสถาปัตยกรรม",
+                viewPlanTitle: "มุมมองผังพื้น",
+                viewPlanSub: "การไหลแนวราบ (Plan)",
+                viewSectionTitle: "มุมมองรูปตัด",
+                viewSectionSub: "การไหลแนวดิ่ง (Section)",
+                stackTitle: "ปรากฏการณ์ปล่องลมร้อน (Stack Effect)",
+                stackSub: "แรงลอยตัวของอากาศร้อนสู่ช่องเปิดระดับสูง",
+                windCondTitle: "สภาพภูมิอากาศและทิศทางลม",
+                resetFluid: "รีเซ็ตการไหล",
+                realtimeWeatherLabel: "ข้อมูลลมจริงตามพิกัด (Open-Meteo)",
+                btnFetchWind: "ดึงค่าลม",
+                windSpeedLabel: "ความเร็วลมอ้างอิง (V_ref)",
+                windDirLabel: "ทิศทางลมปะทะ (Azimuth)",
+                monsoonSW: "มรสุมฤดูฝน",
+                monsoonNE: "มรสุมฤดูหนาว",
+                windLeftRight: "ซ้าย → ขวา",
+                contextTitle: "บริบทสิ่งกีดขวางและความหนาแน่นเมือง",
+                ctxOpen: "1. พื้นที่โล่งชานเมือง (Open Terrain)",
+                ctxLow: "2. พักอาศัยหนาแน่นต่ำ (Low-Density)",
+                ctxMed: "3. พาณิชยกรรมหนาแน่นปานกลาง (Urban Canyon)",
+                ctxHigh: "4. อาคารสูงหนาแน่นสูง (High-Density Core)",
+                ambientPmLabel: "ปล่อยฝุ่น PM 2.5 จากขอบเขตด้านรับลม",
+                caseStudyTitle: "คลังกรณีศึกษาและทฤษฎีอ้างอิง",
+                visStream: "เส้นกระแสลมและลูกศร",
+                visVelocity: "แถบสีความเร็วลม",
+                visPressure: "สนามความดันลม ±Pa",
+                visPM25: "การกระจายฝุ่น PM 2.5",
+                toggleArrows: "ลูกศรเวกเตอร์",
+                btnPan: "เลื่อนจอ",
+                addObjTitle: "เพิ่มชิ้นส่วนสถาปัตยกรรม (คลิกเพื่อวางบนผัง และลากปรับขนาดได้):",
+                btnClear: "ล้างวัตถุทั้งหมด",
+                objWall: "+ ผนัง/มวลอาคาร",
+                objOpening: "+ ช่องเปิด/หน้าต่าง",
+                objWing: "+ ครีบดักลมแนวตั้ง",
+                objTree: "+ ต้นไม้เรขาคณิต",
+                objLouver: "+ แผงกรองฝุ่น",
+                objRoad: "+ แนวถนนฝุ่น",
+                btnDup: "ทำซ้ำ",
+                btnDel: "ลบชิ้นนี้",
+                inspWidth: "กว้าง (W):",
+                inspHeight: "ยาว/สูง (H):",
+                inspAngle: "มุมหมุน (Rotation):",
+                inspPorosity: "ความโปร่ง (Porosity):",
+                treeShapeLabel: "รูปทรงเรือนยอด (รูปตัด):",
+                treeSphere: "ทรงกลม (Spherical)",
+                treeCone: "ทรงกรวย (Conical)",
+                treeSpread: "ทรงพุ่มแผ่กว้าง (Spreading)",
+                hintDragObj: "คลิกเลือกวัตถุเพื่อลากย้ายหรือดึงมุมปรับขนาด",
+                perfTitle: "ตัวชี้วัดสมรรถนะทางสถาปัตยกรรม",
+                btnBaseline: "ตั้งค่าฐาน",
+                metricACHLabel: "อัตราการหมุนเวียนอากาศ (ACH)",
+                achBenchmark: "เกณฑ์ห้องเรียน: 6–12 ACH",
+                metricStagLabel: "สัดส่วนพื้นที่อับลม (< 0.2 m/s)",
+                metricPMLabel: "ดัชนีการลดการสะสมฝุ่น PM 2.5",
+                pmAvgLabel: "ความเข้มข้นเฉลี่ยในพื้นที่:",
+                probeTitle: "หัววัดค่าอากาศเฉพาะจุด (ลากย้ายได้)",
+                probeVel: "ความเร็วลม",
+                probePress: "ความดัน (Cp)",
+                probePM: "ฝุ่น PM 2.5",
+                critiqueTitle: "ข้อเสนอแนะเชิงออกแบบอัตโนมัติ",
+                footerCredit: "พัฒนาเพื่อการศึกษาโดย อาจารย์ณัชชา โลหะพิริยกุล สาขาวิชาสถาปัตยกรรม มหาวิทยาลัยเทคโนโลยีราชมงคลสุวรรณภูมิ",
+                footerDisclaimer: "*หมายเหตุ: เป็นการจำลองพลศาสตร์ของไหล 2 มิติเบื้องต้นเพื่อการศึกษาและการออกแบบแนวความคิด ไม่สามารถใช้ทดแทนการวิเคราะห์ CFD 3 มิติเต็มรูปแบบในงานวิศวกรรมขั้นรายละเอียดได้",
+                scanModalTitle: "ระบบสแกนเส้นแปลนและรูปตัดเข้าสู่แบบจำลอง (Sketch-to-CFD)",
+                scanModalSub: "รองรับการเลือกภาพจากคลังภาพหรือถ่ายภาพสมุดสเก็ตช์ เพื่อแปลงเป็นผนังอาคารที่แก้ไขได้ในระบบ",
+                scanUploadBtn: "เลือกภาพแปลน / รูปตัดจากคลังภาพ",
+                scanCameraBtn: "เปิดกล้องถ่ายภาพแบบร่างหน้างาน",
+                scanCameraHint: "แนะนำให้ถ่ายตรงตั้งฉากกับกระดาษ",
+                scanThreshLabel: "ความไวในการจับเส้นผนัง (Wall Threshold)",
+                scanTargetViewLabel: "กำหนดระนาบของภาพที่สแกน",
+                scanOptPlan: "ผังพื้น (Plan View - การไหลแนวราบ)",
+                scanOptSection: "รูปตัด (Section View - การไหลแนวดิ่ง)",
+                scanDespeckle: "ลบจุดรบกวนอัตโนมัติ (Clean Noise)",
+                scanInvert: "กลับสีเส้นขาวบนพื้นดำ (Invert)",
+                scanPreviewCaption: "ตัวอย่างเส้นขอบเขตผนัง 2 มิติที่ตรวจจับได้ (สีส้ม = ผนังทึบขวางลม)",
+                btnCancel: "ยกเลิก",
+                btnApplyScan: "นำเข้าสู่พื้นที่จำลอง CFD",
+                questModalTitle: "ภารกิจฝึกปฏิบัติการออกแบบเชิงโต้ตอบ (Studio Quests)",
+                questModalSub: "ฝึกแก้ปัญหาการระบายอากาศและจุดสะสมฝุ่น PM 2.5 ด้วยหลักการทางสถาปัตยกรรม"
+            },
+            en: {
+                headerBadge: "Computational Fluid Dynamics, Wind Phenomena Lab & PM2.5 Simulator",
+                headerSub: "Architectural Natural Ventilation, Microclimate & Aerodynamic Teaching Studio",
+                tabStudio: "Design Studio",
+                tabTeachingLab: "Wind Phenomena Lab",
+                btnScanner: "Scan Plan / Section",
+                btnQuests: "Studio Quests",
+                btnExportCard: "Export Summary Card",
+                labBadge: "Interactive Aerodynamics Lab",
+                labPanelTitle: "Architectural Wind Phenomena",
+                labSelectLesson: "Select Aerodynamic Phenomenon Lesson:",
+                labLiveReadout: "Live Airflow Velocity Comparison",
+                labInletSpd: "Inlet Aperture",
+                labCenterSpd: "Room Center",
+                labOutletSpd: "Outlet Aperture",
+                labPrincipleHeader: "Physical Principle & Architectural Application:",
+                projTitle: "Architectural Projection Plane",
+                viewPlanTitle: "Plan View",
+                viewPlanSub: "Horizontal Flow (Plan)",
+                viewSectionTitle: "Section View",
+                viewSectionSub: "Vertical Flow (Section)",
+                stackTitle: "Thermal Stack Effect Buoyancy",
+                stackSub: "Upward thermal plume toward high clerestory vents",
+                windCondTitle: "Climate & Wind Boundary Conditions",
+                resetFluid: "Reset Flow",
+                realtimeWeatherLabel: "Real-Time Location Wind (Open-Meteo)",
+                btnFetchWind: "Fetch Wind",
+                windSpeedLabel: "Reference Wind Speed (V_ref)",
+                windDirLabel: "Incident Wind Direction (Azimuth)",
+                monsoonSW: "SW Monsoon",
+                monsoonNE: "NE Monsoon",
+                windLeftRight: "Left → Right",
+                contextTitle: "Urban Context & Obstacle Density",
+                ctxOpen: "1. Open Suburban Terrain",
+                ctxLow: "2. Low-Density Residential",
+                ctxMed: "3. Medium-Density Urban Canyon",
+                ctxHigh: "4. High-Density Core / Wake Trap",
+                ambientPmLabel: "Emit Ambient PM2.5 from Windward Edge",
+                caseStudyTitle: "Case Studies & Theoretical Citations",
+                visStream: "Streamlines & Arrows",
+                visVelocity: "Speed Heatmap (m/s)",
+                visPressure: "Pressure (±Pa)",
+                visPM25: "PM2.5 Stagnation",
+                toggleArrows: "Vector Arrows",
+                btnPan: "Pan View",
+                addObjTitle: "Add Architectural Components (Click to place, drag to move/resize):",
+                btnClear: "Clear All Objects",
+                objWall: "+ Wall / Mass",
+                objOpening: "+ Window / Opening",
+                objWing: "+ Wing Wall",
+                objTree: "+ Geometric Tree",
+                objLouver: "+ PM2.5 Filter",
+                objRoad: "+ PM2.5 Road",
+                btnDup: "Duplicate",
+                btnDel: "Delete",
+                inspWidth: "Width (W):",
+                inspHeight: "Length/Height (H):",
+                inspAngle: "Rotation (Angle):",
+                inspPorosity: "Porosity (%):",
+                treeShapeLabel: "Canopy Geometry (Section):",
+                treeSphere: "Spherical Canopy",
+                treeCone: "Conical Evergreen",
+                treeSpread: "Spreading Umbrella",
+                hintDragObj: "Click any object to drag, rotate, or pull corner handles",
+                perfTitle: "Architectural Performance Metrics",
+                btnBaseline: "Set Baseline",
+                metricACHLabel: "Air Change Rate (ACH)",
+                achBenchmark: "Classroom Standard: 6–12 ACH",
+                metricStagLabel: "Stagnant Air Area (< 0.2 m/s)",
+                metricPMLabel: "PM2.5 Reduction Index",
+                pmAvgLabel: "Mean Area Concentration:",
+                probeTitle: "Point Anemometer Probe (Draggable)",
+                probeVel: "Velocity",
+                probePress: "Pressure (Cp)",
+                probePM: "PM2.5",
+                critiqueTitle: "Automated Design Critique",
+                footerCredit: "Developed for Architectural Education by Ajarn Natcha Lohapiriyakul, Dept. of Architecture, RMUTSB",
+                footerDisclaimer: "*Note: 2D Eulerian Navier-Stokes numerical approximation for conceptual architectural education; not a substitute for full 3D engineering CFD.",
+                scanModalTitle: "Sketch-to-CFD Plan & Section Scanner",
+                scanModalSub: "Upload a drawing or capture a sketchbook photo to convert walls into 2D architectural objects",
+                scanUploadBtn: "Upload Plan / Section Image",
+                scanCameraBtn: "Capture Sketch via Camera",
+                scanCameraHint: "Hold camera parallel to the drawing sheet",
+                scanThreshLabel: "Wall Detection Sensitivity (Threshold)",
+                scanTargetViewLabel: "Target Architectural Projection",
+                scanOptPlan: "Plan View (Horizontal Airflow)",
+                scanOptSection: "Section View (Vertical Airflow)",
+                scanDespeckle: "Clean Noise (Despeckle)",
+                scanInvert: "Invert White-on-Black Lines",
+                scanPreviewCaption: "Detected 2D Solid Boundary Preview (Orange = Solid Wall)",
+                btnCancel: "Cancel",
+                btnApplyScan: "Import to CFD Canvas",
+                questModalTitle: "Interactive Architectural Studio Quests",
+                questModalSub: "Solve ventilation and PM2.5 stagnation challenges using passive design principles"
+            }
+        };
+
+        let currentLang = 'th';
+
+        function setLanguage(lang) {
+            currentLang = lang;
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (LANG[lang][key]) el.textContent = LANG[lang][key];
+            });
+            populateCaseStudies();
+            updateCaseStudyDisplay();
+            updateTeachingLessonUI();
+            renderQuestsModal();
+        }
+
+        // --- 2. True 1:1 Isotropic World Domain (60.0m x 40.0m) & Eulerian CFD Grid ---
+        const WORLD_W = 60.0;
+        const WORLD_H = 40.0;
+        const COLS = 150;
+        const ROWS = 100;
+        const SIZE = COLS * ROWS;
+
+        class AeroFlowSolver {
+            constructor(cols, rows) {
+                this.cols = cols;
+                this.rows = rows;
+                this.size = cols * rows;
+
+                this.u = new Float32Array(this.size);
+                this.v = new Float32Array(this.size);
+                this.uPrev = new Float32Array(this.size);
+                this.vPrev = new Float32Array(this.size);
+                this.p = new Float32Array(this.size);
+                this.div = new Float32Array(this.size);
+                this.curl = new Float32Array(this.size);
+
+                this.pm = new Float32Array(this.size);
+                this.pmPrev = new Float32Array(this.size);
+
+                this.cellType = new Uint8Array(this.size);
+                this.porosity = new Float32Array(this.size);
+                this.pmSource = new Float32Array(this.size);
+
+                this.dt = 0.18;
+                this.sor = 1.76;
+            }
+
+            resetFields() {
+                this.u.fill(0);
+                this.v.fill(0);
+                this.uPrev.fill(0);
+                this.vPrev.fill(0);
+                this.p.fill(0);
+                this.div.fill(0);
+                this.curl.fill(0);
+                this.pm.fill(12);
+                this.pmPrev.fill(12);
+            }
+
+            rasterizeObjects(objects, projMode, contextDensity) {
+                this.cellType.fill(0);
+                this.porosity.fill(1.0);
+                this.pmSource.fill(0);
+
+                this.applyContextMask(projMode, contextDensity);
+
+                for (const obj of objects) {
+                    if (obj.type === 'opening') continue;
+                    this.rasterizeSingleObject(obj, projMode);
+                }
+
+                for (const obj of objects) {
+                    if (obj.type === 'opening') {
+                        this.rasterizeSingleObject(obj, projMode);
+                    }
+                }
+            }
+
+            applyContextMask(projMode, density) {
+                if (density === 'open') return;
+                const fillWorldBox = (wx, wy, ww, wh) => {
+                    const i0 = Math.max(1, Math.floor((wx - ww / 2) / WORLD_W * COLS));
+                    const i1 = Math.min(COLS - 2, Math.ceil((wx + ww / 2) / WORLD_W * COLS));
+                    const j0 = Math.max(1, Math.floor((wy - wh / 2) / WORLD_H * ROWS));
+                    const j1 = Math.min(ROWS - 2, Math.ceil((wy + wh / 2) / WORLD_H * ROWS));
+                    for (let j = j0; j <= j1; j++) {
+                        for (let i = i0; i <= i1; i++) {
+                            const id = i + j * COLS;
+                            this.cellType[id] = 2;
+                            this.porosity[id] = 0.0;
+                        }
+                    }
+                };
+
+                if (projMode === 'plan') {
+                    if (density === 'low') {
+                        fillWorldBox(8, 6, 6, 4.5);
+                        fillWorldBox(52, 6, 6, 4.5);
+                        fillWorldBox(8, 34, 6, 4.5);
+                        fillWorldBox(52, 34, 6, 4.5);
+                    } else if (density === 'medium') {
+                        fillWorldBox(7, 6, 9, 5.5);
+                        fillWorldBox(7, 34, 9, 5.5);
+                        fillWorldBox(53, 6, 9, 5.5);
+                        fillWorldBox(53, 34, 9, 5.5);
+                        fillWorldBox(30, 4.5, 11, 4);
+                        fillWorldBox(30, 35.5, 11, 4);
+                    } else if (density === 'high') {
+                        fillWorldBox(6, 10, 8, 12);
+                        fillWorldBox(6, 30, 8, 12);
+                        fillWorldBox(54, 10, 8, 12);
+                        fillWorldBox(54, 30, 8, 12);
+                        fillWorldBox(30, 4, 22, 4.5);
+                        fillWorldBox(30, 36, 22, 4.5);
+                    }
+                } else {
+                    if (density === 'low') {
+                        fillWorldBox(6, 32, 7, 8);
+                        fillWorldBox(54, 32, 7, 8);
+                    } else if (density === 'medium') {
+                        fillWorldBox(6, 28, 8, 16);
+                        fillWorldBox(54, 28, 8, 16);
+                    } else if (density === 'high') {
+                        fillWorldBox(5, 22, 9, 28);
+                        fillWorldBox(55, 22, 9, 28);
+                    }
+                }
+            }
+
+            rasterizeSingleObject(obj, projMode) {
+                const rad = (obj.angle || 0) * Math.PI / 180;
+                const cosA = Math.cos(-rad);
+                const sinA = Math.sin(-rad);
+                const halfW = obj.w / 2;
+                const halfH = obj.h / 2;
+                const boundR = Math.hypot(halfW, halfH) + 0.6;
+
+                const iMin = Math.max(1, Math.floor((obj.x - boundR) / WORLD_W * COLS));
+                const iMax = Math.min(COLS - 2, Math.ceil((obj.x + boundR) / WORLD_W * COLS));
+                const jMin = Math.max(1, Math.floor((obj.y - boundR) / WORLD_H * ROWS));
+                const jMax = Math.min(ROWS - 2, Math.ceil((obj.y + boundR) / WORLD_H * ROWS));
+
+                for (let j = jMin; j <= jMax; j++) {
+                    const wy = (j + 0.5) / ROWS * WORLD_H;
+                    for (let i = iMin; i <= iMax; i++) {
+                        const wx = (i + 0.5) / COLS * WORLD_W;
+                        const dx = wx - obj.x;
+                        const dy = wy - obj.y;
+                        const lx = dx * cosA - dy * sinA;
+                        const ly = dx * sinA + dy * cosA;
+                        const id = i + j * COLS;
+
+                        if (obj.type === 'tree') {
+                            const r = Math.min(halfW, halfH);
+                            if (projMode === 'plan') {
+                                const d = Math.hypot(lx, ly);
+                                if (d <= 0.45) {
+                                    this.cellType[id] = 5;
+                                    this.porosity[id] = 0.0;
+                                } else if (d <= r) {
+                                    this.cellType[id] = 4;
+                                    this.porosity[id] = (obj.porosity || 50) / 100;
+                                }
+                            } else {
+                                const trunkTop = -r * 0.1;
+                                if (ly >= trunkTop && ly <= halfH && Math.abs(lx) <= 0.35) {
+                                    this.cellType[id] = 5;
+                                    this.porosity[id] = 0.0;
+                                } else {
+                                    const cy = -r * 0.35;
+                                    const nly = ly - cy;
+                                    let inside = false;
+                                    if (obj.treeShape === 'cone') {
+                                        const normY = (nly + r) / (2 * r);
+                                        inside = normY >= 0 && normY <= 1 && Math.abs(lx) <= normY * r * 1.1;
+                                    } else if (obj.treeShape === 'spreading') {
+                                        inside = (lx * lx) / (halfW * halfW) + (nly * nly) / (r * r * 0.55) <= 1.0;
+                                    } else {
+                                        inside = Math.hypot(lx, nly) <= r;
+                                    }
+                                    if (inside) {
+                                        this.cellType[id] = 4;
+                                        this.porosity[id] = (obj.porosity || 50) / 100;
+                                    }
+                                }
+                            }
+                        } else if (Math.abs(lx) <= halfW && Math.abs(ly) <= halfH) {
+                            if (obj.type === 'wall') {
+                                this.cellType[id] = 1;
+                                this.porosity[id] = 0.0;
+                            } else if (obj.type === 'wingwall') {
+                                this.cellType[id] = 3;
+                                this.porosity[id] = 0.0;
+                            } else if (obj.type === 'louver') {
+                                this.cellType[id] = 6;
+                                this.porosity[id] = (obj.porosity || 55) / 100;
+                            } else if (obj.type === 'pmsource') {
+                                this.pmSource[id] = 4.5;
+                            } else if (obj.type === 'opening') {
+                                this.cellType[id] = 0;
+                                this.porosity[id] = 1.0;
+                            }
+                        }
+                    }
+                }
+            }
+
+            applyBoundaryConditions(windSpeed, angleDeg, projMode, stackEffect, ambientPM) {
+                const cols = this.cols;
+                const rows = this.rows;
+
+                let targetU = 0;
+                let targetV = 0;
+
+                if (projMode === 'plan') {
+                    const rad = ((angleDeg + 180) % 360) * Math.PI / 180;
+                    targetU = Math.sin(rad) * windSpeed * 0.48;
+                    targetV = -Math.cos(rad) * windSpeed * 0.48;
+                } else {
+                    const dirSign = (angleDeg > 0 && angleDeg < 180) ? -1 : 1;
+                    targetU = dirSign * windSpeed * 0.46;
+                    targetV = 0;
+                }
+
+                for (let j = 0; j < rows; j++) {
+                    for (let i = 0; i < cols; i++) {
+                        const id = i + j * cols;
+                        const t = this.cellType[id];
+
+                        if (t === 1 || t === 2 || t === 3 || t === 5) {
+                            this.u[id] = 0;
+                            this.v[id] = 0;
+                            this.pm[id] = 0;
+                            continue;
+                        }
+
+                        const isEdge = (i <= 2 || i >= cols - 3 || j <= 2 || (projMode === 'plan' && j >= rows - 3));
+                        if (isEdge) {
+                            const heightFactor = projMode === 'section' ? Math.pow(Math.max(0.2, (rows - j) / rows), 0.22) : 1.0;
+                            this.u[id] = targetU * heightFactor;
+                            this.v[id] = targetV * heightFactor;
+
+                            if (ambientPM) {
+                                const dotInflow = (i <= 2 ? targetU : 0) + (i >= cols - 3 ? -targetU : 0) +
+                                                  (j <= 2 ? targetV : 0) + (j >= rows - 3 ? -targetV : 0);
+                                if (dotInflow > 0.05) {
+                                    this.pm[id] = 56.0;
+                                } else {
+                                    this.pm[id] *= 0.96;
+                                }
+                            } else {
+                                this.pm[id] = 10.0;
+                            }
+                        } else if (projMode === 'section' && j >= rows - 3) {
+                            this.u[id] *= 0.4;
+                            this.v[id] = 0;
+                        } else {
+                            if (t === 4 || t === 6) {
+                                const drag = 0.56 + this.porosity[id] * 0.40;
+                                this.u[id] *= drag;
+                                this.v[id] *= drag;
+                                this.pm[id] *= (t === 6 ? 0.90 : 0.93);
+                            }
+
+                            if (projMode === 'section' && stackEffect) {
+                                const localSpd = Math.hypot(this.u[id], this.v[id]);
+                                if (localSpd < windSpeed * 0.35 && j > 10 && j < rows - 6) {
+                                    this.v[id] -= 0.048;
+                                }
+                            }
+                        }
+
+                        if (this.pmSource[id] > 0) {
+                            this.pm[id] = Math.min(150, this.pm[id] + this.pmSource[id]);
+                        }
+                    }
+                }
+            }
+
+            project(iters = 20) {
+                const cols = this.cols;
+                const rows = this.rows;
+
+                for (let j = 1; j < rows - 1; j++) {
+                    for (let i = 1; i < cols - 1; i++) {
+                        const id = i + j * cols;
+                        if (this.porosity[id] === 0) {
+                            this.div[id] = 0;
+                            this.p[id] = 0;
+                            continue;
+                        }
+                        const uR = this.porosity[id + 1] === 0 ? 0 : this.u[id + 1];
+                        const uL = this.porosity[id - 1] === 0 ? 0 : this.u[id - 1];
+                        const vB = this.porosity[id + cols] === 0 ? 0 : this.v[id + cols];
+                        const vT = this.porosity[id - cols] === 0 ? 0 : this.v[id - cols];
+
+                        this.div[id] = -0.5 * (uR - uL + vB - vT);
+                        this.p[id] *= 0.86;
+                    }
+                }
+
+                for (let k = 0; k < iters; k++) {
+                    for (let j = 1; j < rows - 1; j++) {
+                        for (let i = 1; i < cols - 1; i++) {
+                            const id = i + j * cols;
+                            if (this.porosity[id] === 0) continue;
+
+                            let s = 0;
+                            let pSum = 0;
+                            if (this.porosity[id - 1] > 0) { pSum += this.p[id - 1]; s++; }
+                            if (this.porosity[id + 1] > 0) { pSum += this.p[id + 1]; s++; }
+                            if (this.porosity[id - cols] > 0) { pSum += this.p[id - cols]; s++; }
+                            if (this.porosity[id + cols] > 0) { pSum += this.p[id + cols]; s++; }
+
+                            if (s > 0) {
+                                const pNew = (this.div[id] + pSum) / s;
+                                this.p[id] += this.sor * (pNew - this.p[id]);
+                            }
+                        }
+                    }
+                }
+
+                for (let j = 1; j < rows - 1; j++) {
+                    for (let i = 1; i < cols - 1; i++) {
+                        const id = i + j * cols;
+                        if (this.porosity[id] === 0) continue;
+
+                        const pL = this.porosity[id - 1] === 0 ? this.p[id] : this.p[id - 1];
+                        const pR = this.porosity[id + 1] === 0 ? this.p[id] : this.p[id + 1];
+                        const pT = this.porosity[id - cols] === 0 ? this.p[id] : this.p[id - cols];
+                        const pB = this.porosity[id + cols] === 0 ? this.p[id] : this.p[id + cols];
+
+                        this.u[id] -= 0.5 * (pR - pL);
+                        this.v[id] -= 0.5 * (pB - pT);
+                    }
+                }
+            }
+
+            advectVelocityAndPM() {
+                const cols = this.cols;
+                const rows = this.rows;
+                const dt = this.dt;
+
+                this.uPrev.set(this.u);
+                this.vPrev.set(this.v);
+                this.pmPrev.set(this.pm);
+
+                for (let j = 1; j < rows - 1; j++) {
+                    for (let i = 1; i < cols - 1; i++) {
+                        const id = i + j * cols;
+                        const dvdx = (this.vPrev[id + 1] - this.vPrev[id - 1]) * 0.5;
+                        const dudy = (this.uPrev[id + cols] - this.uPrev[id - cols]) * 0.5;
+                        this.curl[id] = dvdx - dudy;
+                    }
+                }
+
+                const vortStrength = 0.028;
+
+                for (let j = 2; j < rows - 2; j++) {
+                    for (let i = 2; i < cols - 2; i++) {
+                        const id = i + j * cols;
+                        if (this.porosity[id] === 0) {
+                            this.u[id] = 0;
+                            this.v[id] = 0;
+                            this.pm[id] = 0;
+                            continue;
+                        }
+
+                        const dw_dx = (Math.abs(this.curl[id + 1]) - Math.abs(this.curl[id - 1])) * 0.5;
+                        const dw_dy = (Math.abs(this.curl[id + cols]) - Math.abs(this.curl[id - cols])) * 0.5;
+                        const len = Math.hypot(dw_dx, dw_dy) + 1e-5;
+                        const fx = (dw_dy / len) * this.curl[id] * vortStrength;
+                        const fy = -(dw_dx / len) * this.curl[id] * vortStrength;
+
+                        let x = i - dt * this.uPrev[id];
+                        let y = j - dt * this.vPrev[id];
+
+                        x = Math.max(1.5, Math.min(cols - 2.5, x));
+                        y = Math.max(1.5, Math.min(rows - 2.5, y));
+
+                        const i0 = Math.floor(x);
+                        const i1 = i0 + 1;
+                        const j0 = Math.floor(y);
+                        const j1 = j0 + 1;
+
+                        const s1 = x - i0;
+                        const s0 = 1 - s1;
+                        const t1 = y - j0;
+                        const t0 = 1 - t1;
+
+                        const id00 = i0 + j0 * cols;
+                        const id01 = i0 + j1 * cols;
+                        const id10 = i1 + j0 * cols;
+                        const id11 = i1 + j1 * cols;
+
+                        this.u[id] = s0 * (t0 * this.uPrev[id00] + t1 * this.uPrev[id01]) +
+                                     s1 * (t0 * this.uPrev[id10] + t1 * this.uPrev[id11]) + fx;
+                        this.v[id] = s0 * (t0 * this.vPrev[id00] + t1 * this.vPrev[id01]) +
+                                     s1 * (t0 * this.vPrev[id10] + t1 * this.vPrev[id11]) + fy;
+
+                        const pmAdv = s0 * (t0 * this.pmPrev[id00] + t1 * this.pmPrev[id01]) +
+                                      s1 * (t0 * this.pmPrev[id10] + t1 * this.pmPrev[id11]);
+                        const pmNeighbors = (this.pmPrev[id - 1] + this.pmPrev[id + 1] + this.pmPrev[id - cols] + this.pmPrev[id + cols]) * 0.25;
+                        let pmVal = pmAdv * 0.94 + pmNeighbors * 0.06;
+
+                        const spdMS = Math.hypot(this.u[id], this.v[id]) * 2.1;
+                        if (spdMS < 0.22 && pmVal > 18) {
+                            pmVal = Math.min(150, pmVal * 1.003);
+                        } else if (spdMS > 1.8) {
+                            pmVal = pmVal * 0.996 + 10.0 * 0.004;
+                        }
+                        this.pm[id] = pmVal;
+                    }
+                }
+            }
+
+            step(windSpeed, angleDeg, projMode, stackEffect, ambientPM) {
+                this.applyBoundaryConditions(windSpeed, angleDeg, projMode, stackEffect, ambientPM);
+                this.project(20);
+                this.advectVelocityAndPM();
+                this.project(12);
+            }
+
+            sampleWorld(wx, wy) {
+                const fx = Math.max(1, Math.min(this.cols - 2.001, (wx / WORLD_W) * (this.cols - 1)));
+                const fy = Math.max(1, Math.min(this.rows - 2.001, (wy / WORLD_H) * (this.rows - 1)));
+                const i0 = Math.floor(fx);
+                const j0 = Math.floor(fy);
+                const sx = fx - i0;
+                const sy = fy - j0;
+
+                const id00 = i0 + j0 * this.cols;
+                const id10 = (i0 + 1) + j0 * this.cols;
+                const id01 = i0 + (j0 + 1) * this.cols;
+                const id11 = (i0 + 1) + (j0 + 1) * this.cols;
+
+                const u = (1 - sx) * ((1 - sy) * this.u[id00] + sy * this.u[id01]) +
+                          sx * ((1 - sy) * this.u[id10] + sy * this.u[id11]);
+                const v = (1 - sx) * ((1 - sy) * this.v[id00] + sy * this.v[id01]) +
+                          sx * ((1 - sy) * this.v[id10] + sy * this.v[id11]);
+                const p = (1 - sx) * ((1 - sy) * this.p[id00] + sy * this.p[id01]) +
+                          sx * ((1 - sy) * this.p[id10] + sy * this.p[id11]);
+                const pm = (1 - sx) * ((1 - sy) * this.pm[id00] + sy * this.pm[id01]) +
+                           sx * ((1 - sy) * this.pm[id10] + sy * this.pm[id11]);
+
+                return { u, v, p, pm, type: this.cellType[id00] };
+            }
+        }
+
+        const solver = new AeroFlowSolver(COLS, ROWS);
+
+        // --- 3. Application State & Parametric Architectural Objects ---
+        let nextObjId = 1;
+        const state = {
+            appMode: 'studio',       // 'studio' | 'lab'
+            projMode: 'plan',        // 'plan' | 'section'
+            visMode: 'streamlines',  // 'streamlines' | 'velocity' | 'pressure' | 'pm25'
+            showArrows: true,
+            panMode: false,
+            windSpeed: 4.0,
+            windDir: 270,
+            stackEffect: true,
+            ambientPM: true,
+            urbanContext: 'open',
+            isPlaying: true,
+            objects: [],
+            selectedObjId: null,
+            probe: { x: 30.0, y: 20.0 },
+            baseline: null,
+            activeCaseId: 'urban-staggered',
+            activeLessonId: 'venturi_aperture',
+            zoom: 1.0,
+            panX: 0,
+            panY: 0
+        };
+
+        // Smooth Continuous Quadratic-Curve Streamline Ribbons
+        const RIBBON_COUNT = 280;
+        const RIBBON_TRAIL_LEN = 14;
+        const ribbons = Array.from({ length: RIBBON_COUNT }, () => ({
+            pts: [],
+            age: Math.floor(Math.random() * 50),
+            maxAge: 65 + Math.floor(Math.random() * 45)
+        }));
+
+        function respawnRibbon(rb, preTrace = false) {
+            let x = 0.8 + Math.random() * (WORLD_W - 1.6);
+            let y = 0.8 + Math.random() * (WORLD_H - 1.6);
+            rb.pts = [{ x, y }];
+            rb.age = preTrace ? (15 + Math.floor(Math.random() * 35)) : 0;
+
+            if (preTrace) {
+                for (let step = 0; step < 10; step++) {
+                    const s = solver.sampleWorld(x, y);
+                    const nx = x + s.u * 0.28;
+                    const ny = y + s.v * 0.28;
+                    if (nx < 0.4 || nx > WORLD_W - 0.4 || ny < 0.4 || ny > WORLD_H - 0.4 ||
+                        s.type === 1 || s.type === 2 || s.type === 3 || s.type === 5) {
+                        break;
+                    }
+                    x = nx;
+                    y = ny;
+                    rb.pts.push({ x, y });
+                }
+            }
+        }
+
+        function seedAllStreamlines() {
+            ribbons.forEach(rb => respawnRibbon(rb, true));
+        }
+
+        // --- 4. Parametric Object CRUD & Property Inspector ---
+        function createArchObject(type, x, y, w, h, angle = 0, extra = {}) {
+            return {
+                id: nextObjId++,
+                type,
+                x, y, w, h, angle,
+                treeShape: extra.treeShape || 'sphere',
+                porosity: extra.porosity || 50
+            };
+        }
+
+        function syncObjectsToCFD() {
+            solver.rasterizeObjects(state.objects, state.projMode, state.urbanContext);
+        }
+
+        function selectObject(id) {
+            state.selectedObjId = id;
+            const insp = document.getElementById('object-inspector');
+            const obj = state.objects.find(o => o.id === id);
+
+            if (!obj) {
+                insp.classList.add('hidden');
+                return;
+            }
+
+            insp.classList.remove('hidden');
+            const namesTh = {
+                wall: 'ผนัง / มวลอาคาร (Wall / Building Mass)',
+                opening: 'ช่องเปิด / หน้าต่าง (Window Opening)',
+                wingwall: 'ครีบดักลมแนวตั้ง (Vertical Wing Wall)',
+                tree: 'ต้นไม้เรขาคณิต (Geometric Tree)',
+                louver: 'แผงกรองฝุ่น / บล็อกช่องลม (Porous Screen)',
+                pmsource: 'แนวถนนแหล่งกำเนิดฝุ่น (PM 2.5 Road)'
+            };
+            document.getElementById('insp-obj-name').textContent = namesTh[obj.type] || obj.type;
+
+            document.getElementById('insp-slider-x').value = obj.x;
+            document.getElementById('insp-val-x').textContent = `${obj.x.toFixed(1)} m`;
+
+            document.getElementById('insp-slider-y').value = obj.y;
+            document.getElementById('insp-val-y').textContent = `${obj.y.toFixed(1)} m`;
+
+            document.getElementById('insp-slider-w').value = obj.w;
+            document.getElementById('insp-val-w').textContent = `${obj.w.toFixed(1)} m`;
+
+            document.getElementById('insp-slider-h').value = obj.h;
+            document.getElementById('insp-val-h').textContent = `${obj.h.toFixed(1)} m`;
+
+            document.getElementById('insp-slider-angle').value = obj.angle;
+            document.getElementById('insp-val-angle').textContent = `${obj.angle}°`;
+
+            const treeWrap = document.getElementById('insp-tree-shape-wrap');
+            const porWrap = document.getElementById('insp-porosity-wrap');
+            const angleWrap = document.getElementById('insp-angle-wrap');
+
+            if (obj.type === 'tree') {
+                treeWrap.classList.remove('hidden');
+                porWrap.classList.remove('hidden');
+                angleWrap.classList.add('hidden');
+                document.getElementById('insp-tree-shape').value = obj.treeShape || 'sphere';
+                document.getElementById('insp-slider-porosity').value = obj.porosity || 50;
+                document.getElementById('insp-val-porosity').textContent = `${obj.porosity || 50}%`;
+            } else if (obj.type === 'louver') {
+                treeWrap.classList.add('hidden');
+                porWrap.classList.remove('hidden');
+                angleWrap.classList.remove('hidden');
+                document.getElementById('insp-slider-porosity').value = obj.porosity || 55;
+                document.getElementById('insp-val-porosity').textContent = `${obj.porosity || 55}%`;
+            } else {
+                treeWrap.classList.add('hidden');
+                porWrap.classList.add('hidden');
+                angleWrap.classList.remove('hidden');
+            }
+        }
+
+        document.getElementById('insp-slider-x').addEventListener('input', (e) => {
+            const obj = state.objects.find(o => o.id === state.selectedObjId);
+            if (!obj) return;
+            obj.x = parseFloat(e.target.value);
+            document.getElementById('insp-val-x').textContent = `${obj.x.toFixed(1)} m`;
+            syncObjectsToCFD();
+        });
+
+        document.getElementById('insp-slider-y').addEventListener('input', (e) => {
+            const obj = state.objects.find(o => o.id === state.selectedObjId);
+            if (!obj) return;
+            obj.y = parseFloat(e.target.value);
+            document.getElementById('insp-val-y').textContent = `${obj.y.toFixed(1)} m`;
+            syncObjectsToCFD();
+        });
+
+        document.getElementById('insp-slider-w').addEventListener('input', (e) => {
+            const obj = state.objects.find(o => o.id === state.selectedObjId);
+            if (!obj) return;
+            obj.w = parseFloat(e.target.value);
+            if (obj.type === 'tree' && state.projMode === 'plan') obj.h = obj.w;
+            document.getElementById('insp-val-w').textContent = `${obj.w.toFixed(1)} m`;
+            syncObjectsToCFD();
+        });
+
+        document.getElementById('insp-slider-h').addEventListener('input', (e) => {
+            const obj = state.objects.find(o => o.id === state.selectedObjId);
+            if (!obj) return;
+            obj.h = parseFloat(e.target.value);
+            if (obj.type === 'tree' && state.projMode === 'plan') obj.w = obj.h;
+            document.getElementById('insp-val-h').textContent = `${obj.h.toFixed(1)} m`;
+            syncObjectsToCFD();
+        });
+
+        document.getElementById('insp-slider-angle').addEventListener('input', (e) => {
+            const obj = state.objects.find(o => o.id === state.selectedObjId);
+            if (!obj) return;
+            obj.angle = parseInt(e.target.value);
+            document.getElementById('insp-val-angle').textContent = `${obj.angle}°`;
+            syncObjectsToCFD();
+        });
+
+        document.getElementById('insp-slider-porosity').addEventListener('input', (e) => {
+            const obj = state.objects.find(o => o.id === state.selectedObjId);
+            if (!obj) return;
+            obj.porosity = parseInt(e.target.value);
+            document.getElementById('insp-val-porosity').textContent = `${obj.porosity}%`;
+            syncObjectsToCFD();
+        });
+
+        document.getElementById('insp-tree-shape').addEventListener('change', (e) => {
+            const obj = state.objects.find(o => o.id === state.selectedObjId);
+            if (!obj) return;
+            obj.treeShape = e.target.value;
+            syncObjectsToCFD();
+        });
+
+        document.getElementById('btn-del-obj').addEventListener('click', () => {
+            if (!state.selectedObjId) return;
+            state.objects = state.objects.filter(o => o.id !== state.selectedObjId);
+            selectObject(null);
+            syncObjectsToCFD();
+        });
+
+        document.getElementById('btn-dup-obj').addEventListener('click', () => {
+            const obj = state.objects.find(o => o.id === state.selectedObjId);
+            if (!obj) return;
+            const copy = createArchObject(obj.type, Math.min(56, obj.x + 3), Math.min(36, obj.y + 3), obj.w, obj.h, obj.angle, {
+                treeShape: obj.treeShape,
+                porosity: obj.porosity
+            });
+            state.objects.push(copy);
+            selectObject(copy.id);
+            syncObjectsToCFD();
+        });
+
+        document.querySelectorAll('.add-obj-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const t = btn.dataset.type;
+                const cx = 30 + (Math.random() - 0.5) * 4;
+                const cy = 20 + (Math.random() - 0.5) * 4;
+                let newObj;
+                if (t === 'wall') newObj = createArchObject('wall', cx, cy, 8.0, 5.0, 0);
+                else if (t === 'opening') newObj = createArchObject('opening', cx, cy, 2.2, 4.5, 0);
+                else if (t === 'wingwall') newObj = createArchObject('wingwall', cx, cy, 4.5, 0.8, 0);
+                else if (t === 'tree') newObj = createArchObject('tree', cx, cy, 5.0, 5.0, 0, { treeShape: 'sphere', porosity: 50 });
+                else if (t === 'louver') newObj = createArchObject('louver', cx, cy, 1.4, 9.0, 0, { porosity: 55 });
+                else if (t === 'pmsource') newObj = createArchObject('pmsource', 10, 20, 2.2, 32.0, 0);
+
+                state.objects.push(newObj);
+                selectObject(newObj.id);
+                syncObjectsToCFD();
+            });
+        });
+
+        document.getElementById('btn-clear-objects').addEventListener('click', () => {
+            state.objects = [];
+            selectObject(null);
+            syncObjectsToCFD();
+            solver.resetFields();
+            seedAllStreamlines();
+            state.baseline = null;
+        });
+
+        // --- 5. Interactive Wind Phenomena Teaching Lab ---
+        const TEACHING_LESSONS = {
+            venturi_aperture: {
+                proj: 'plan',
+                windSpeed: 4.0,
+                windDir: 270,
+                params: { inletRatio: 'large_in_small_out' },
+                explanationTh: 'ตามกฎความต่อเนื่อง (Continuity Equation: A₁V₁ = A₂V₂) และปรากฏการณ์เวนจูรี: เมื่อเจาะช่องลมเข้าใหญ่และช่องลมออกเล็ก อากาศภายในห้องจะเคลื่อนที่ช้าลงแต่มีความดันสูงขึ้น ในทางกลับกัน หากเจาะช่องลมเข้าเล็กและช่องลมออกใหญ่ กระแสลมที่พุ่งเข้าสู่ห้องจะมีความเร็วสูงขึ้นอย่างชัดเจน ช่วยเพิ่มการระบายความร้อนออกจากร่างกายผู้อยู่อาศัย',
+                explanationEn: 'By the Continuity Equation (A₁V₁ = A₂V₂) & Venturi Principle: A large inlet with a small outlet yields slower indoor air speed and higher static pressure, whereas a smaller inlet paired with a larger leeward outlet accelerates the incoming air jet across the occupied zone.',
+                citation: 'อ้างอิง: Olgyay, V. (1963). Design with Climate & Givoni, B. (1976). Man, Climate and Architecture.',
+                buildControls: (container) => {
+                    container.innerHTML = `
+                        <div class="text-[11px] font-semibold text-white mb-1.5">เปรียบเทียบสัดส่วนช่องเปิด (Inlet : Outlet):</div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button id="btn-ap-large-small" class="p-2 rounded-lg border text-[11px] font-semibold text-left transition ${TEACHING_LESSONS.venturi_aperture.params.inletRatio === 'large_in_small_out' ? 'border-arch-orange bg-arch-orange/20 text-white' : 'border-arch-border bg-arch-bg text-arch-muted'}">
+                                <span class="block font-bold">1. รูเข้าใหญ่ → รูออกเล็ก</span>
+                                <span class="text-[9px] opacity-85">Inlet 8m : Outlet 2.4m</span>
+                            </button>
+                            <button id="btn-ap-small-large" class="p-2 rounded-lg border text-[11px] font-semibold text-left transition ${TEACHING_LESSONS.venturi_aperture.params.inletRatio === 'small_in_large_out' ? 'border-arch-cyan bg-arch-cyan/20 text-white' : 'border-arch-border bg-arch-bg text-arch-muted'}">
+                                <span class="block font-bold">2. รูเข้าเล็ก → รูออกใหญ่</span>
+                                <span class="text-[9px] opacity-85">Inlet 2.4m : Outlet 8.5m</span>
+                            </button>
+                        </div>
+                    `;
+                    document.getElementById('btn-ap-large-small').addEventListener('click', () => {
+                        TEACHING_LESSONS.venturi_aperture.params.inletRatio = 'large_in_small_out';
+                        loadTeachingLesson('venturi_aperture');
+                    });
+                    document.getElementById('btn-ap-small-large').addEventListener('click', () => {
+                        TEACHING_LESSONS.venturi_aperture.params.inletRatio = 'small_in_large_out';
+                        loadTeachingLesson('venturi_aperture');
+                    });
+                },
+                setupObjects: () => {
+                    const isLargeIn = TEACHING_LESSONS.venturi_aperture.params.inletRatio === 'large_in_small_out';
+                    const inH = isLargeIn ? 8.0 : 2.4;
+                    const outH = isLargeIn ? 2.4 : 8.5;
+                    return [
+                        createArchObject('wall', 30, 10, 26, 1.4, 0),
+                        createArchObject('wall', 30, 30, 26, 1.4, 0),
+                        createArchObject('wall', 17.7, 20, 1.4, 20, 0),
+                        createArchObject('wall', 42.3, 20, 1.4, 20, 0),
+                        createArchObject('opening', 17.7, 20, 2.4, inH, 0),
+                        createArchObject('opening', 42.3, 20, 2.4, outH, 0)
+                    ];
+                }
+            },
+            wingwall_fin: {
+                proj: 'plan',
+                windSpeed: 4.0,
+                windDir: 225,
+                params: { hasWing: true, wingLen: 4.5 },
+                explanationTh: 'ห้องที่มีหน้าต่างบนผนังเพียงด้านเดียวมักเกิดภาวะอากาศนิ่งเพราะความดันลมหน้าหน้าต่างทั้งสองบานเท่ากัน การเติมครีบดักลมแนวตั้ง (Vertical Wing Walls) ยื่นออกไปนอกผนังจะช่วยปะทะลมเฉียง เกิดโซนความดันบวก (+Pa) ดันลมเข้าบานแรก และโซนความดันลบ (-Pa) ดูดอากาศออกทางบานที่สอง',
+                explanationEn: 'Single-sided rooms suffer from stagnation when adjacent windows experience equal wind pressure. Projecting vertical wing walls create a positive pressure (+Pa) wind-scoop at one window and a negative suction wake (-Pa) at the other.',
+                citation: 'อ้างอิง: Givoni, B. (1976). Man, Climate and Architecture (2nd ed.). Applied Science Publishers.',
+                buildControls: (container) => {
+                    const p = TEACHING_LESSONS.wingwall_fin.params;
+                    container.innerHTML = `
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-[11px] font-semibold text-white">ติดตั้งครีบดักลมแนวตั้ง:</span>
+                            <button id="btn-toggle-wing" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${p.hasWing ? 'bg-emerald-500 text-white' : 'bg-rose-500/20 text-rose-400 border border-rose-500/40'}">
+                                ${p.hasWing ? 'เปิดใช้งานครีบดักลม (ON)' : 'ถอดครีบดักลมออก (OFF)'}
+                            </button>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[11px] mb-1">
+                                <span class="text-arch-muted">ความยาวครีบยื่น (Fin Projection):</span>
+                                <span class="font-mono text-arch-orange">${p.wingLen.toFixed(1)} m</span>
+                            </div>
+                            <input type="range" id="slider-lab-wing" min="1.5" max="7.0" step="0.5" value="${p.wingLen}" class="w-full">
+                        </div>
+                    `;
+                    document.getElementById('btn-toggle-wing').addEventListener('click', () => {
+                        p.hasWing = !p.hasWing;
+                        loadTeachingLesson('wingwall_fin');
+                    });
+                    document.getElementById('slider-lab-wing').addEventListener('input', (e) => {
+                        p.wingLen = parseFloat(e.target.value);
+                        loadTeachingLesson('wingwall_fin');
+                    });
+                },
+                setupObjects: () => {
+                    const p = TEACHING_LESSONS.wingwall_fin.params;
+                    const list = [
+                        createArchObject('wall', 32, 10, 24, 1.4, 0),
+                        createArchObject('wall', 32, 30, 24, 1.4, 0),
+                        createArchObject('wall', 20.7, 20, 1.4, 20, 0),
+                        createArchObject('wall', 43.3, 20, 1.4, 20, 0),
+                        createArchObject('opening', 20.7, 15, 2.4, 3.6, 0),
+                        createArchObject('opening', 20.7, 25, 2.4, 3.6, 0)
+                    ];
+                    if (p.hasWing) {
+                        list.push(createArchObject('wingwall', 20.7 - p.wingLen / 2, 17.5, p.wingLen, 0.9, 0));
+                        list.push(createArchObject('wingwall', 20.7 - p.wingLen / 2, 27.5, p.wingLen, 0.9, 0));
+                    }
+                    return list;
+                }
+            },
+            diagonal_sweep: {
+                proj: 'plan',
+                windSpeed: 3.8,
+                windDir: 270,
+                params: { layout: 'diagonal' },
+                explanationTh: 'การวางช่องเปิดตรงกัน (Direct Alignment) ทำให้กระแสลมพัดผ่านเป็นเส้นตรงแคบๆ เหลือมุมอับลมขนาดใหญ่สองข้างทาง การย้ายตำแหน่งช่องระบายอากาศให้เยื้องแนวทแยง (Diagonal Cross-Ventilation) บังคับให้มวลอากาศเปลี่ยนทิศทางและกวาดไล่ความร้อนทั่วทั้งห้อง',
+                explanationEn: 'Directly aligned openings channel airflow in a narrow stream leaving stagnant corners, whereas diagonal offset openings force airflow to sweep across the entire room volume.',
+                citation: 'อ้างอิง: Szokolay, S.V. (2014). Introduction to Architectural Science. Routledge.',
+                buildControls: (container) => {
+                    const p = TEACHING_LESSONS.diagonal_sweep.params;
+                    container.innerHTML = `
+                        <div class="grid grid-cols-2 gap-2">
+                            <button id="btn-diag-on" class="p-2 rounded-lg border text-[11px] font-semibold ${p.layout === 'diagonal' ? 'border-arch-orange bg-arch-orange/20 text-white' : 'border-arch-border bg-arch-bg text-arch-muted'}">
+                                แนวทแยง (Diagonal)
+                            </button>
+                            <button id="btn-diag-off" class="p-2 rounded-lg border text-[11px] font-semibold ${p.layout === 'direct' ? 'border-arch-cyan bg-arch-cyan/20 text-white' : 'border-arch-border bg-arch-bg text-arch-muted'}">
+                                แนวตรง (Direct Line)
+                            </button>
+                        </div>
+                    `;
+                    document.getElementById('btn-diag-on').addEventListener('click', () => { p.layout = 'diagonal'; loadTeachingLesson('diagonal_sweep'); });
+                    document.getElementById('btn-diag-off').addEventListener('click', () => { p.layout = 'direct'; loadTeachingLesson('diagonal_sweep'); });
+                },
+                setupObjects: () => {
+                    const isDiag = TEACHING_LESSONS.diagonal_sweep.params.layout === 'diagonal';
+                    return [
+                        createArchObject('wall', 30, 10, 26, 1.4, 0),
+                        createArchObject('wall', 30, 30, 26, 1.4, 0),
+                        createArchObject('wall', 17.7, 20, 1.4, 20, 0),
+                        createArchObject('wall', 42.3, 20, 1.4, 20, 0),
+                        createArchObject('opening', 17.7, isDiag ? 14.5 : 20, 2.4, 4.2, 0),
+                        createArchObject('opening', 42.3, isDiag ? 25.5 : 20, 2.4, 4.2, 0)
+                    ];
+                }
+            },
+            stack_buoyancy: {
+                proj: 'section',
+                windSpeed: 3.0,
+                windDir: 270,
+                params: { clerestoryOpen: true },
+                explanationTh: 'ในมุมมองรูปตัด อากาศร้อนภายในอาคารมีความหนาแน่นต่ำกว่าอากาศเย็นภายนอก จึงลอยตัวสูงขึ้นสู่ใต้หลังคา (Stack Effect) เมื่อเปิดช่องลมระดับสูง (Clerestory) ร่วมกับช่องรับลมระดับล่าง อากาศร้อนจะถูกดูดระบายออกด้านบนอย่างต่อเนื่องแม้ในวันที่ลมภายนอกสงบ',
+                explanationEn: 'In Section View, warm indoor air rises due to thermal buoyancy. Opening high clerestory vents paired with low inlets establishes a continuous convective stack loop.',
+                citation: 'อ้างอิง: Cook, J. (1989). Passive Cooling. MIT Press.',
+                buildControls: (container) => {
+                    const p = TEACHING_LESSONS.stack_buoyancy.params;
+                    container.innerHTML = `
+                        <button id="btn-toggle-clere" class="w-full p-2 rounded-lg text-xs font-bold ${p.clerestoryOpen ? 'bg-emerald-500 text-white' : 'bg-rose-500/20 text-rose-400 border border-rose-500/40'}">
+                            ${p.clerestoryOpen ? 'เปิดช่องลมใต้หลังคา (Clerestory Open)' : 'ปิดช่องลมใต้หลังคา (Trapped Heat)'}
+                        </button>
+                    `;
+                    document.getElementById('btn-toggle-clere').addEventListener('click', () => {
+                        p.clerestoryOpen = !p.clerestoryOpen;
+                        loadTeachingLesson('stack_buoyancy');
+                    });
+                },
+                setupObjects: () => {
+                    const p = TEACHING_LESSONS.stack_buoyancy.params;
+                    const list = [
+                        createArchObject('wall', 30, 32, 32, 1.6, 0),
+                        createArchObject('wall', 15, 23, 1.4, 16, 0),
+                        createArchObject('opening', 15, 26, 2.5, 4.2, 0),
+                        createArchObject('wall', 45, 24, 1.4, 15, 0),
+                        createArchObject('wall', 22.5, 13.5, 17, 1.2, -16),
+                        createArchObject('wall', 38.5, 12.5, 18, 1.2, 22)
+                    ];
+                    if (!p.clerestoryOpen) {
+                        list.push(createArchObject('wall', 30.5, 10.5, 1.4, 4.5, 0));
+                    }
+                    return list;
+                }
+            },
+            wind_shadow: {
+                proj: 'plan',
+                windSpeed: 4.2,
+                windDir: 270,
+                params: { spacing: 14 },
+                explanationTh: 'เมื่อกระแสลมพัดปะทะอาคารแถวหน้าจะเกิดเขตเงาบังลม (Wind Shadow) และกระแสลมหมุนวนความดันลบด้านท้ายลม หากอาคารแถวหลังตั้งชิดเกินไปจะตกอยู่ในโซนอับลมและกักเก็บฝุ่น PM 2.5 การเว้นระยะห่างหรือจัดวางผังเยื้องศูนย์ช่วยให้ลมลงสู่ระดับพื้นดินได้อีกครั้ง',
+                explanationEn: 'An upwind building casts a leeward wind shadow wake. Insufficient spacing traps downwind buildings in stagnant wake eddies and accumulates PM2.5.',
+                citation: 'อ้างอิง: Oke, T.R. (1987). Boundary Layer Climates. Routledge.',
+                buildControls: (container) => {
+                    const p = TEACHING_LESSONS.wind_shadow.params;
+                    container.innerHTML = `
+                        <div>
+                            <div class="flex justify-between text-[11px] mb-1">
+                                <span class="text-arch-muted">ระยะห่างระหว่างอาคาร (Building Spacing):</span>
+                                <span class="font-mono text-arch-cyan">${p.spacing} m</span>
+                            </div>
+                            <input type="range" id="slider-lab-space" min="6" max="26" step="2" value="${p.spacing}" class="w-full">
+                        </div>
+                    `;
+                    document.getElementById('slider-lab-space').addEventListener('input', (e) => {
+                        p.spacing = parseInt(e.target.value);
+                        loadTeachingLesson('wind_shadow');
+                    });
+                },
+                setupObjects: () => {
+                    const sp = TEACHING_LESSONS.wind_shadow.params.spacing;
+                    return [
+                        createArchObject('wall', 18, 20, 6.5, 16, 0),
+                        createArchObject('wall', 18 + sp + 6.5, 20, 6.5, 16, 0)
+                    ];
+                }
+            }
+        };
+
+        function updateTeachingLessonUI() {
+            const lesson = TEACHING_LESSONS[state.activeLessonId];
+            if (!lesson) return;
+            document.getElementById('lab-lesson-explanation').textContent =
+                currentLang === 'th' ? lesson.explanationTh : lesson.explanationEn;
+            document.getElementById('lab-lesson-citation').textContent = lesson.citation;
+            lesson.buildControls(document.getElementById('lab-interactive-controls'));
+        }
+
+        function loadTeachingLesson(lessonId) {
+            state.activeLessonId = lessonId;
+            const lesson = TEACHING_LESSONS[lessonId];
+            if (!lesson) return;
+
+            setProjectionMode(lesson.proj, false);
+            state.windSpeed = lesson.windSpeed;
+            state.windDir = lesson.windDir;
+            state.urbanContext = 'open';
+            document.getElementById('select-urban-context').value = 'open';
+            document.getElementById('slider-wind-speed').value = lesson.windSpeed;
+            document.getElementById('slider-wind-dir').value = lesson.windDir;
+            updateWindHUD();
+
+            state.objects = lesson.setupObjects();
+            selectObject(null);
+            syncObjectsToCFD();
+            solver.resetFields();
+            for (let i = 0; i < 40; i++) {
+                solver.step(state.windSpeed, state.windDir, state.projMode, state.stackEffect, state.ambientPM);
+            }
+            seedAllStreamlines();
+            state.baseline = null;
+            updateTeachingLessonUI();
+        }
+
+        document.getElementById('select-teaching-lesson').addEventListener('change', (e) => {
+            loadTeachingLesson(e.target.value);
+        });
+
+        document.getElementById('tab-studio-mode').addEventListener('click', () => {
+            state.appMode = 'studio';
+            document.getElementById('tab-studio-mode').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-arch-orange text-white shadow-sm transition flex items-center gap-1.5';
+            document.getElementById('tab-lab-mode').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-arch-muted hover:text-white transition flex items-center gap-1.5';
+            document.getElementById('teaching-lab-panel').classList.add('hidden');
+            document.getElementById('studio-left-controls').classList.remove('hidden');
+            loadCaseStudy(state.activeCaseId);
+        });
+
+        document.getElementById('tab-lab-mode').addEventListener('click', () => {
+            state.appMode = 'lab';
+            document.getElementById('tab-lab-mode').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-arch-cyan text-slate-950 shadow-sm transition flex items-center gap-1.5';
+            document.getElementById('tab-studio-mode').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-arch-muted hover:text-white transition flex items-center gap-1.5';
+            document.getElementById('studio-left-controls').classList.add('hidden');
+            document.getElementById('teaching-lab-panel').classList.remove('hidden');
+            loadTeachingLesson(state.activeLessonId);
+        });
+
+        // --- 6. Architectural Case Studies Library (6 Parametric Presets with Citations) ---
+        const CASE_STUDIES = [
+            {
+                id: 'urban-staggered',
+                catTh: 'หมวดผังบริเวณภายนอก (Urban Microclimate)',
+                catEn: 'Category 1: Urban & Site Microclimate',
+                titleTh: '1. การวางผังสลับฟันปลา (Staggered Grid Layout)',
+                titleEn: '1. Staggered Grid Site Layout',
+                proj: 'plan',
+                windSpeed: 4.0,
+                windDir: 270,
+                context: 'open',
+                theoryTh: 'การจัดวางอาคารแบบสลับฟันปลาช่วยลดพื้นที่เงาบังลม (Wind Shadow) ของอาคารแถวหน้า ทำให้กระแสลมสามารถเบี่ยงตัวและพัดปะทะอาคารแถวหลังได้อย่างทั่วถึง ลดการเกิดจุดอับลมและจุดสะสมฝุ่นละออง',
+                theoryEn: 'Staggering building rows minimizes leeward wind shadows, allowing incident airflow to deflect and ventilate downwind structures evenly.',
+                citation: 'อ้างอิงทฤษฎี: Givoni, B. (1998). Climate Considerations in Building and Urban Design. John Wiley & Sons.',
+                build: () => [
+                    createArchObject('wall', 16, 11, 8, 6, 0),
+                    createArchObject('wall', 16, 29, 8, 6, 0),
+                    createArchObject('wall', 30, 20, 8, 6.5, 0),
+                    createArchObject('wall', 44, 11, 8, 6, 0),
+                    createArchObject('wall', 44, 29, 8, 6, 0),
+                    createArchObject('tree', 9, 20, 4.5, 4.5, 0, { treeShape: 'sphere', porosity: 50 }),
+                    createArchObject('tree', 37, 10, 4.0, 4.0, 0, { treeShape: 'sphere', porosity: 50 }),
+                    createArchObject('tree', 37, 30, 4.0, 4.0, 0, { treeShape: 'sphere', porosity: 50 })
+                ]
+            },
+            {
+                id: 'urban-venturi',
+                catTh: 'หมวดผังบริเวณภายนอก (Urban Microclimate)',
+                catEn: 'Category 1: Urban & Site Microclimate',
+                titleTh: '2. ช่องลมระหว่างอาคารและปรากฏการณ์เวนจูรี (Breezeway & Venturi)',
+                titleEn: '2. Breezeway Corridor & Venturi Acceleration',
+                proj: 'plan',
+                windSpeed: 4.5,
+                windDir: 270,
+                context: 'low',
+                theoryTh: 'เมื่อกระแสลมพัดผ่านช่องว่างระหว่างมวลอาคารที่บีบแคบลงตามหลักพลศาสตร์ของไหล ความเร็วลมจะเพิ่มขึ้นและเกิดความดันลดต่ำลง (Venturi Effect) ช่วยดึงอากาศจากพื้นที่โดยรอบให้ไหลเวียน',
+                theoryEn: 'Funneling airflow through a constricted gap between angled building masses accelerates wind velocity (Venturi Effect).',
+                citation: 'อ้างอิงทฤษฎี: Oke, T.R. (1987). Boundary Layer Climates (2nd ed.). Routledge.',
+                build: () => [
+                    createArchObject('wall', 22, 11, 14, 5, 18),
+                    createArchObject('wall', 22, 29, 14, 5, -18),
+                    createArchObject('wall', 42, 11, 9, 7, 0),
+                    createArchObject('wall', 42, 29, 9, 7, 0)
+                ]
+            },
+            {
+                id: 'urban-shelterbelt',
+                catTh: 'หมวดผังบริเวณภายนอก (Urban Microclimate)',
+                catEn: 'Category 1: Urban & Site Microclimate',
+                titleTh: '3. แนวกันชนพืชพรรณกรองฝุ่น PM 2.5 (Vegetative Shelterbelt)',
+                titleEn: '3. Vegetative Shelterbelt & PM2.5 Buffer',
+                proj: 'plan',
+                windSpeed: 3.5,
+                windDir: 270,
+                context: 'open',
+                theoryTh: 'แนวต้นไม้ที่มีความโปร่งเรือนยอดเหมาะสม (ร้อยละ 40–60) ทำหน้าที่ชะลอความเร็วลมปะทะโดยไม่ก่อให้เกิดกระแสลมหมุนวนรุนแรงด้านท้ายลมเหมือนกำแพงทึบ พร้อมทั้งช่วยดักจับอนุภาคฝุ่นละออง PM 2.5 จากแนวถนน',
+                theoryEn: 'Porous vegetative shelterbelts (40–60% porosity) attenuate wind speed and filter traffic-generated PM2.5 particulates.',
+                citation: 'อ้างอิงทฤษฎี: Beckett, K.P., Freer-Smith, P.H., & Taylor, G. (2000). Urban Forestry & Urban Greening.',
+                build: () => [
+                    createArchObject('pmsource', 7, 20, 2.0, 34, 0),
+                    createArchObject('tree', 17, 8, 4.8, 4.8, 0, { treeShape: 'sphere', porosity: 45 }),
+                    createArchObject('tree', 17, 16, 4.8, 4.8, 0, { treeShape: 'sphere', porosity: 45 }),
+                    createArchObject('tree', 17, 24, 4.8, 4.8, 0, { treeShape: 'sphere', porosity: 45 }),
+                    createArchObject('tree', 17, 32, 4.8, 4.8, 0, { treeShape: 'sphere', porosity: 45 }),
+                    createArchObject('wall', 36, 12, 10, 7, 0),
+                    createArchObject('wall', 36, 28, 10, 7, 0)
+                ]
+            },
+            {
+                id: 'int-cross',
+                catTh: 'หมวดอาคารและช่องเปิดภายใน (Interior Ventilation)',
+                catEn: 'Category 2: Building Envelope & Interior',
+                titleTh: '4. การระบายอากาศแบบพัดผ่านแนวทแยง (Diagonal Cross-Ventilation)',
+                titleEn: '4. Diagonal Cross-Ventilation Floor Plan',
+                proj: 'plan',
+                windSpeed: 3.5,
+                windDir: 225,
+                context: 'open',
+                theoryTh: 'การเจาะช่องเปิดรับลม (Inlet) ด้านความดันบวกและช่องระบายอากาศ (Outlet) ด้านความดันลบในตำแหน่งเยื้องแนวทแยง ช่วยบังคับให้กระแสลมกวาดผ่านปริมาตรภายในห้องได้อย่างทั่วถึง',
+                theoryEn: 'Positioning windward inlets and leeward outlets diagonally forces airflow across the entire room volume.',
+                citation: 'อ้างอิงทฤษฎี: Olgyay, V. (1963). Design with Climate. Princeton University Press.',
+                build: () => [
+                    createArchObject('wall', 30, 9, 28, 1.4, 0),
+                    createArchObject('wall', 30, 31, 28, 1.4, 0),
+                    createArchObject('wall', 16.7, 20, 1.4, 22, 0),
+                    createArchObject('wall', 43.3, 20, 1.4, 22, 0),
+                    createArchObject('opening', 16.7, 14, 2.4, 5.0, 0),
+                    createArchObject('opening', 43.3, 26, 2.4, 5.5, 0),
+                    createArchObject('wall', 30, 16, 1.2, 13, 0)
+                ]
+            },
+            {
+                id: 'int-wingwall',
+                catTh: 'หมวดอาคารและช่องเปิดภายใน (Interior Ventilation)',
+                catEn: 'Category 2: Building Envelope & Interior',
+                titleTh: '5. การติดตั้งครีบดักลมแนวตั้ง (Vertical Wing Walls)',
+                titleEn: '5. Vertical Wing Walls for Single-Sided Ventilation',
+                proj: 'plan',
+                windSpeed: 3.5,
+                windDir: 225,
+                context: 'open',
+                theoryTh: 'ในกรณีที่ห้องมีหน้าต่างเพียงด้านเดียว การติดตั้งครีบดักลมแนวตั้งยื่นออกมาภายนอกผนังจะช่วยปะทะกระแสลมเฉียง เกิดโซนความดันบวก (+Pa) หน้าครีบฝั่งรับลมและโซนความดันลบ (-Pa) หลังครีบอีกฝั่ง',
+                theoryEn: 'Vertical wing walls create a positive pressure zone (+Pa) at one window and negative suction (-Pa) at the adjacent window.',
+                citation: 'อ้างอิงทฤษฎี: Givoni, B. (1976). Man, Climate and Architecture (2nd ed.). Applied Science Publishers.',
+                build: () => [
+                    createArchObject('wall', 32, 10, 24, 1.4, 0),
+                    createArchObject('wall', 32, 30, 24, 1.4, 0),
+                    createArchObject('wall', 20.7, 20, 1.4, 20, 0),
+                    createArchObject('wall', 43.3, 20, 1.4, 20, 0),
+                    createArchObject('opening', 20.7, 15, 2.4, 3.8, 0),
+                    createArchObject('opening', 20.7, 25, 2.4, 3.8, 0),
+                    createArchObject('wingwall', 18.2, 17.5, 4.5, 0.9, 0),
+                    createArchObject('wingwall', 18.2, 27.5, 4.5, 0.9, 0)
+                ]
+            },
+            {
+                id: 'int-stack',
+                catTh: 'หมวดอาคารและช่องเปิดภายใน (Interior Ventilation)',
+                catEn: 'Category 2: Building Envelope & Interior',
+                titleTh: '6. ปรากฏการณ์ปล่องลมร้อนและช่องเปิดระดับสูง (Stack Effect Section)',
+                titleEn: '6. Thermal Stack Effect & Monitor Roof Section',
+                proj: 'section',
+                windSpeed: 3.0,
+                windDir: 270,
+                context: 'open',
+                theoryTh: 'อากาศร้อนภายในอาคารมีความหนาแน่นต่ำกว่าอากาศเย็นภายนอก จึงลอยตัวสูงขึ้นสู่ใต้หลังคา การออกแบบหลังคาต่างระดับ (Monitor Roof) พร้อมช่องเปิดระดับสูงช่วยระบายความร้อนสะสมออกอย่างต่อเนื่อง',
+                theoryEn: 'Raised monitor roofs with clerestory outlets combine thermal buoyancy with wind suction to exhaust heat.',
+                citation: 'อ้างอิงทฤษฎี: Szokolay, S.V. (2014). Introduction to Architectural Science. Routledge.',
+                build: () => [
+                    createArchObject('wall', 32, 32, 34, 1.6, 0),
+                    createArchObject('wall', 16, 23, 1.4, 16, 0),
+                    createArchObject('opening', 16, 26, 2.5, 4.2, 0),
+                    createArchObject('wall', 48, 24, 1.4, 15, 0),
+                    createArchObject('wall', 24, 13.5, 18, 1.2, -16),
+                    createArchObject('wall', 41, 12.5, 19, 1.2, 22),
+                    createArchObject('tree', 8, 23, 6.0, 9.0, 0, { treeShape: 'spreading', porosity: 50 })
+                ]
+            }
+        ];
+
+        // --- 7. True 1:1 Aspect-Ratio Viewport Mapping & Crisp Canvas Renderer ---
+        const canvas = document.getElementById('cfd-canvas');
+        const ctx = canvas.getContext('2d');
+        const fieldCanvas = document.createElement('canvas');
+        fieldCanvas.width = COLS;
+        fieldCanvas.height = ROWS;
+        const fieldCtx = fieldCanvas.getContext('2d');
+        const fieldImg = fieldCtx.createImageData(COLS, ROWS);
+
+        let cachedVpW = 900;
+        let cachedVpH = 560;
+
+        function syncCanvasSize() {
+            const vp = document.getElementById('canvas-viewport');
+            const rect = vp.getBoundingClientRect();
+            const w = Math.max(320, Math.round(rect.width || vp.clientWidth || 900));
+            const h = Math.max(420, Math.round(rect.height || vp.clientHeight || 560));
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+            if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+                canvas.width = Math.round(w * dpr);
+                canvas.height = Math.round(h * dpr);
+            }
+            cachedVpW = w;
+            cachedVpH = h;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        function getViewportTransform() {
+            const W = cachedVpW || 900;
+            const H = cachedVpH || 560;
+            const baseScale = Math.min(W / WORLD_W, H / WORLD_H);
+            const scale = baseScale * state.zoom;
+            const offsetX = (W - WORLD_W * scale) / 2 + state.panX;
+            const offsetY = (H - WORLD_H * scale) / 2 + state.panY;
+            return { W, H, scale, offsetX, offsetY };
+        }
+
+        function worldToScreen(wx, wy, tf = getViewportTransform()) {
+            return {
+                sx: tf.offsetX + wx * tf.scale,
+                sy: tf.offsetY + wy * tf.scale
+            };
+        }
+
+        function screenToWorld(sx, sy, tf = getViewportTransform()) {
+            return {
+                wx: (sx - tf.offsetX) / tf.scale,
+                wy: (sy - tf.offsetY) / tf.scale
+            };
+        }
+
+        const vpObserver = new ResizeObserver(() => {
+            syncCanvasSize();
+        });
+        vpObserver.observe(document.getElementById('canvas-viewport'));
+        window.addEventListener('resize', syncCanvasSize);
+
+        function colorVelocity(spd) {
+            const t = Math.max(0, Math.min(1, spd / 7.5));
+            let r, g, b;
+            if (t < 0.25) {
+                const k = t / 0.25;
+                r = 14 + k * (2 - 14); g = 24 + k * (132 - 24); b = 45 + k * (199 - 45);
+            } else if (t < 0.5) {
+                const k = (t - 0.25) / 0.25;
+                r = 2 + k * (16 - 2); g = 132 + k * (185 - 132); b = 199 + k * (129 - 199);
+            } else if (t < 0.75) {
+                const k = (t - 0.5) / 0.25;
+                r = 16 + k * (250 - 16); g = 185 + k * (204 - 185); b = 129 + k * (21 - 129);
+            } else {
+                const k = (t - 0.75) / 0.25;
+                r = 250 + k * (239 - 250); g = 204 + k * (68 - 204); b = 21 + k * (68 - 21);
+            }
+            return [r | 0, g | 0, b | 0];
+        }
+
+        function colorPressure(p) {
+            const n = Math.max(-1, Math.min(1, p * 2.5));
+            if (n >= 0) return [(18 + n * 237) | 0, (24 + n * 85) | 0, (36 - n * 36) | 0];
+            const k = -n;
+            return [(18 - k * 18) | 0, (24 + k * 182) | 0, (36 + k * 219) | 0];
+        }
+
+        function colorPM25(ug) {
+            const t = Math.max(0, Math.min(1, (ug - 10) / 80));
+            if (t < 0.35) {
+                const k = t / 0.35;
+                return [(12 + k * 230) | 0, (35 + k * 145) | 0, (55 - k * 35) | 0];
+            } else if (t < 0.7) {
+                const k = (t - 0.35) / 0.35;
+                return [(242 + k * 13) | 0, (180 - k * 120) | 0, (20 + k * 30) | 0];
+            } else {
+                const k = (t - 0.7) / 0.3;
+                return [(255 - k * 60) | 0, (60 - k * 40) | 0, (50 + k * 130) | 0];
+            }
+        }
+
+        function updateHeatmapTexture() {
+            const data = fieldImg.data;
+            const scaleV = 2.1;
+
+            for (let id = 0; id < SIZE; id++) {
+                const px = id * 4;
+                const t = solver.cellType[id];
+                if (t === 1 || t === 2 || t === 3 || t === 5) {
+                    data[px] = 15; data[px + 1] = 20; data[px + 2] = 30; data[px + 3] = 255;
+                    continue;
+                }
+
+                let rgb = [12, 16, 24];
+                if (state.visMode === 'velocity') {
+                    rgb = colorVelocity(Math.hypot(solver.u[id], solver.v[id]) * scaleV);
+                } else if (state.visMode === 'pressure') {
+                    rgb = colorPressure(solver.p[id]);
+                } else if (state.visMode === 'pm25') {
+                    rgb = colorPM25(solver.pm[id]);
+                }
+
+                data[px] = rgb[0];
+                data[px + 1] = rgb[1];
+                data[px + 2] = rgb[2];
+                data[px + 3] = 235;
+            }
+            fieldCtx.putImageData(fieldImg, 0, 0);
+        }
+
+        function drawCleanVectorArrow(ctx, sx, sy, angle, length, color) {
+            if (length < 4) return;
+            ctx.save();
+            ctx.translate(sx, sy);
+            ctx.rotate(angle);
+
+            const headLen = Math.min(8, length * 0.42);
+            const headHalfW = headLen * 0.55;
+
+            ctx.strokeStyle = color;
+            ctx.fillStyle = color;
+            ctx.lineWidth = 1.6;
+            ctx.lineCap = 'round';
+
+            ctx.beginPath();
+            ctx.moveTo(-length * 0.5, 0);
+            ctx.lineTo(length * 0.5 - headLen * 0.6, 0);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(length * 0.5, 0);
+            ctx.lineTo(length * 0.5 - headLen, -headHalfW);
+            ctx.lineTo(length * 0.5 - headLen, headHalfW);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function renderViewport() {
+            syncCanvasSize();
+            const tf = getViewportTransform();
+            ctx.clearRect(0, 0, tf.W, tf.H);
+
+            ctx.fillStyle = '#07090E';
+            ctx.fillRect(0, 0, tf.W, tf.H);
+
+            const domX = tf.offsetX;
+            const domY = tf.offsetY;
+            const domW = WORLD_W * tf.scale;
+            const domH = WORLD_H * tf.scale;
+
+            // 1. Separated Background Layer (Clean Architectural Grid vs Scalar Heatmap)
+            if (state.visMode === 'streamlines') {
+                ctx.fillStyle = '#0C111B';
+                ctx.fillRect(domX, domY, domW, domH);
+
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+                ctx.lineWidth = 1;
+                const stepPx = 2.0 * tf.scale;
+                ctx.beginPath();
+                for (let x = domX; x <= domX + domW + 0.5; x += stepPx) {
+                    ctx.moveTo(x, domY); ctx.lineTo(x, domY + domH);
+                }
+                for (let y = domY; y <= domY + domH + 0.5; y += stepPx) {
+                    ctx.moveTo(domX, y); ctx.lineTo(domX + domW, y);
+                }
+                ctx.stroke();
+            } else {
+                updateHeatmapTexture();
+                ctx.imageSmoothingEnabled = true;
+                ctx.drawImage(fieldCanvas, domX, domY, domW, domH);
+            }
+
+            // Domain Border Frame
+            ctx.strokeStyle = '#283142';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(domX, domY, domW, domH);
+
+            // 2. Smooth Continuous Quadratic-Curve Streamline Ribbons
+            if (state.visMode === 'streamlines') {
+                for (const rb of ribbons) {
+                    const head = rb.pts[rb.pts.length - 1];
+                    const s = solver.sampleWorld(head.x, head.y);
+
+                    if (state.isPlaying) {
+                        const nx = head.x + s.u * 0.28;
+                        const ny = head.y + s.v * 0.28;
+                        rb.age++;
+
+                        if (nx < 0.3 || nx > WORLD_W - 0.3 || ny < 0.3 || ny > WORLD_H - 0.3 ||
+                            s.type === 1 || s.type === 2 || s.type === 3 || s.type === 5 || rb.age > rb.maxAge) {
+                            respawnRibbon(rb, false);
+                            continue;
+                        }
+                        rb.pts.push({ x: nx, y: ny });
+                        if (rb.pts.length > RIBBON_TRAIL_LEN) rb.pts.shift();
+                    }
+
+                    if (rb.pts.length >= 2) {
+                        const spd = Math.hypot(s.u, s.v) * 2.1;
+                        const rgb = colorVelocity(spd);
+                        const lifeAlpha = Math.max(0.28, Math.sin((rb.age / rb.maxAge) * Math.PI) * 0.9);
+
+                        ctx.beginPath();
+                        const p0 = worldToScreen(rb.pts[0].x, rb.pts[0].y, tf);
+                        ctx.moveTo(p0.sx, p0.sy);
+
+                        for (let k = 1; k < rb.pts.length - 1; k++) {
+                            const pk = worldToScreen(rb.pts[k].x, rb.pts[k].y, tf);
+                            const pn = worldToScreen(rb.pts[k + 1].x, rb.pts[k + 1].y, tf);
+                            const midX = (pk.sx + pn.sx) * 0.5;
+                            const midY = (pk.sy + pn.sy) * 0.5;
+                            ctx.quadraticCurveTo(pk.sx, pk.sy, midX, midY);
+                        }
+                        const pLast = worldToScreen(rb.pts[rb.pts.length - 1].x, rb.pts[rb.pts.length - 1].y, tf);
+                        ctx.lineTo(pLast.sx, pLast.sy);
+
+                        ctx.strokeStyle = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${lifeAlpha.toFixed(2)})`;
+                        ctx.lineWidth = Math.max(1.6, Math.min(2.8, 1.3 + spd * 0.24));
+                        ctx.lineCap = 'round';
+                        ctx.stroke();
+                    }
+                }
+            }
+
+            // 3. Crisp Triangular Vector Arrowheads on Uniform Grid
+            if (state.showArrows) {
+                const stepM = 3.0;
+                for (let wy = 1.5; wy < WORLD_H - 1.0; wy += stepM) {
+                    for (let wx = 1.5; wx < WORLD_W - 1.0; wx += stepM) {
+                        const s = solver.sampleWorld(wx, wy);
+                        if (s.type === 1 || s.type === 2 || s.type === 3 || s.type === 5) continue;
+
+                        const spd = Math.hypot(s.u, s.v) * 2.1;
+                        if (spd < 0.12) continue;
+
+                        const ang = Math.atan2(s.v, s.u);
+                        const pt = worldToScreen(wx, wy, tf);
+                        const arrowLen = Math.min(stepM * tf.scale * 0.72, Math.max(7, spd * 4.2));
+                        const arrowColor = state.visMode === 'streamlines'
+                            ? 'rgba(226, 232, 240, 0.88)'
+                            : 'rgba(255, 255, 255, 0.85)';
+
+                        drawCleanVectorArrow(ctx, pt.sx, pt.sy, ang, arrowLen, arrowColor);
+                    }
+                }
+            }
+
+            // 4. Render Surrounding Urban Context Buildings
+            for (let j = 0; j < ROWS; j++) {
+                for (let i = 0; i < COLS; i++) {
+                    if (solver.cellType[i + j * COLS] === 2) {
+                        const pt = worldToScreen((i / COLS) * WORLD_W, (j / ROWS) * WORLD_H, tf);
+                        ctx.fillStyle = '#1E2534';
+                        ctx.fillRect(pt.sx, pt.sy, (WORLD_W / COLS) * tf.scale + 0.6, (WORLD_H / ROWS) * tf.scale + 0.6);
+                    }
+                }
+            }
+
+            // 5. Render Crisp Parametric Architectural Vector Objects + Corner Handles
+            for (const obj of state.objects) {
+                const center = worldToScreen(obj.x, obj.y, tf);
+                const wPx = obj.w * tf.scale;
+                const hPx = obj.h * tf.scale;
+                const rad = (obj.angle || 0) * Math.PI / 180;
+
+                ctx.save();
+                ctx.translate(center.sx, center.sy);
+                ctx.rotate(rad);
+
+                if (obj.type === 'wall') {
+                    ctx.fillStyle = '#334155';
+                    ctx.strokeStyle = '#94A3B8';
+                    ctx.lineWidth = 1.5;
+                    ctx.fillRect(-wPx / 2, -hPx / 2, wPx, hPx);
+                    ctx.strokeRect(-wPx / 2, -hPx / 2, wPx, hPx);
+                } else if (obj.type === 'opening') {
+                    ctx.fillStyle = 'rgba(6, 182, 212, 0.14)';
+                    ctx.strokeStyle = '#06B6D4';
+                    ctx.lineWidth = 1.6;
+                    ctx.setLineDash([4, 3]);
+                    ctx.fillRect(-wPx / 2, -hPx / 2, wPx, hPx);
+                    ctx.strokeRect(-wPx / 2, -hPx / 2, wPx, hPx);
+                    ctx.setLineDash([]);
+                } else if (obj.type === 'wingwall') {
+                    ctx.fillStyle = '#D97706';
+                    ctx.strokeStyle = '#FCD34D';
+                    ctx.lineWidth = 1.5;
+                    ctx.fillRect(-wPx / 2, -hPx / 2, wPx, hPx);
+                    ctx.strokeRect(-wPx / 2, -hPx / 2, wPx, hPx);
+                } else if (obj.type === 'louver') {
+                    ctx.fillStyle = 'rgba(20, 184, 166, 0.25)';
+                    ctx.strokeStyle = '#2DD4BF';
+                    ctx.lineWidth = 1.5;
+                    ctx.fillRect(-wPx / 2, -hPx / 2, wPx, hPx);
+                    ctx.strokeRect(-wPx / 2, -hPx / 2, wPx, hPx);
+                    ctx.beginPath();
+                    for (let sy = -hPx / 2 + 5; sy < hPx / 2; sy += 6) {
+                        ctx.moveTo(-wPx / 2, sy);
+                        ctx.lineTo(wPx / 2, sy);
+                    }
+                    ctx.stroke();
+                } else if (obj.type === 'pmsource') {
+                    ctx.fillStyle = 'rgba(225, 29, 72, 0.28)';
+                    ctx.strokeStyle = '#FB7185';
+                    ctx.lineWidth = 1.5;
+                    ctx.fillRect(-wPx / 2, -hPx / 2, wPx, hPx);
+                    ctx.strokeRect(-wPx / 2, -hPx / 2, wPx, hPx);
+                } else if (obj.type === 'tree') {
+                    const rx = wPx / 2;
+                    const ry = hPx / 2;
+                    if (state.projMode === 'plan') {
+                        ctx.beginPath();
+                        ctx.arc(0, 0, Math.min(rx, ry), 0, Math.PI * 2);
+                        ctx.fillStyle = 'rgba(16, 185, 129, 0.25)';
+                        ctx.fill();
+                        ctx.lineWidth = 1.6;
+                        ctx.strokeStyle = '#10B981';
+                        ctx.stroke();
+
+                        ctx.beginPath();
+                        ctx.arc(0, 0, Math.min(rx, ry) * 0.62, 0, Math.PI * 2);
+                        ctx.strokeStyle = 'rgba(52, 211, 153, 0.45)';
+                        ctx.stroke();
+
+                        ctx.beginPath();
+                        ctx.arc(0, 0, Math.max(2.5, 0.35 * tf.scale), 0, Math.PI * 2);
+                        ctx.fillStyle = '#065F46';
+                        ctx.fill();
+                    } else {
+                        ctx.strokeStyle = '#92400E';
+                        ctx.lineWidth = Math.max(3, 0.5 * tf.scale);
+                        ctx.beginPath();
+                        ctx.moveTo(0, -ry * 0.1);
+                        ctx.lineTo(0, ry);
+                        ctx.stroke();
+
+                        const cy = -ry * 0.35;
+                        const cr = Math.min(rx, ry);
+                        ctx.fillStyle = 'rgba(16, 185, 129, 0.28)';
+                        ctx.strokeStyle = '#10B981';
+                        ctx.lineWidth = 1.6;
+                        ctx.beginPath();
+                        if (obj.treeShape === 'cone') {
+                            ctx.moveTo(0, cy - cr);
+                            ctx.lineTo(cr * 1.1, cy + cr);
+                            ctx.lineTo(-cr * 1.1, cy + cr);
+                            ctx.closePath();
+                        } else if (obj.treeShape === 'spreading') {
+                            ctx.ellipse(0, cy, rx, cr * 0.72, 0, 0, Math.PI * 2);
+                        } else {
+                            ctx.arc(0, cy, cr, 0, Math.PI * 2);
+                        }
+                        ctx.fill();
+                        ctx.stroke();
+                    }
+                }
+
+                // Selection Bounding Box & Corner Resize Handles
+                if (obj.id === state.selectedObjId) {
+                    ctx.strokeStyle = '#F97316';
+                    ctx.lineWidth = 1.8;
+                    ctx.setLineDash([4, 3]);
+                    ctx.strokeRect(-wPx / 2 - 3, -hPx / 2 - 3, wPx + 6, hPx + 6);
+                    ctx.setLineDash([]);
+
+                    const corners = [
+                        [-wPx / 2 - 3, -hPx / 2 - 3],
+                        [wPx / 2 + 3, -hPx / 2 - 3],
+                        [wPx / 2 + 3, hPx / 2 + 3],
+                        [-wPx / 2 - 3, hPx / 2 + 3]
+                    ];
+                    ctx.fillStyle = '#FFFFFF';
+                    ctx.strokeStyle = '#F97316';
+                    ctx.lineWidth = 1.5;
+                    for (const [cx, cy] of corners) {
+                        ctx.fillRect(cx - 4, cy - 4, 8, 8);
+                        ctx.strokeRect(cx - 4, cy - 4, 8, 8);
+                    }
+                }
+
+                ctx.restore();
+            }
+
+            // 6. Draggable Anemometer Sensor Probe
+            const pScr = worldToScreen(state.probe.x, state.probe.y, tf);
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(pScr.sx, pScr.sy, 11, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(6, 182, 212, 0.22)';
+            ctx.fill();
+            ctx.lineWidth = 1.8;
+            ctx.strokeStyle = '#06B6D4';
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(pScr.sx - 15, pScr.sy); ctx.lineTo(pScr.sx + 15, pScr.sy);
+            ctx.moveTo(pScr.sx, pScr.sy - 15); ctx.lineTo(pScr.sx, pScr.sy + 15);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(pScr.sx, pScr.sy, 3.2, 0, Math.PI * 2);
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // --- 8. Interactive Pointer Hit-Testing (Select, Drag, Resize Handles, Probe, Pan) ---
+        let dragState = null;
+        let pinchStartDist = null;
+        let pinchStartZoom = 1.0;
+        let spacePressed = false;
+
+        window.addEventListener('keydown', (e) => { if (e.code === 'Space') spacePressed = true; });
+        window.addEventListener('keyup', (e) => { if (e.code === 'Space') spacePressed = false; });
+
+        document.getElementById('btn-pan-mode').addEventListener('click', () => {
+            state.panMode = !state.panMode;
+            const btn = document.getElementById('btn-pan-mode');
+            if (state.panMode) {
+                btn.className = 'px-2.5 py-1.5 rounded-xl bg-arch-cyan text-slate-950 font-semibold border border-arch-cyan text-[11px] transition flex items-center gap-1';
+                canvas.style.cursor = 'grab';
+            } else {
+                btn.className = 'px-2.5 py-1.5 rounded-xl bg-arch-panel hover:bg-arch-border border border-arch-border text-[11px] text-arch-muted hover:text-white transition flex items-center gap-1';
+                canvas.style.cursor = 'default';
+            }
+        });
+
+        function hitTestObject(wx, wy, obj) {
+            const rad = (obj.angle || 0) * Math.PI / 180;
+            const cosA = Math.cos(-rad);
+            const sinA = Math.sin(-rad);
+            const dx = wx - obj.x;
+            const dy = wy - obj.y;
+            const lx = dx * cosA - dy * sinA;
+            const ly = dx * sinA + dy * cosA;
+            return Math.abs(lx) <= obj.w / 2 + 0.7 && Math.abs(ly) <= obj.h / 2 + 0.7;
+        }
+
+        function hitTestResizeCorner(sx, sy, obj, tf) {
+            const center = worldToScreen(obj.x, obj.y, tf);
+            const wPx = obj.w * tf.scale;
+            const hPx = obj.h * tf.scale;
+            const rad = (obj.angle || 0) * Math.PI / 180;
+            const corners = [
+                [-wPx / 2 - 3, -hPx / 2 - 3],
+                [wPx / 2 + 3, -hPx / 2 - 3],
+                [wPx / 2 + 3, hPx / 2 + 3],
+                [-wPx / 2 - 3, hPx / 2 + 3]
+            ];
+            for (const [lx, ly] of corners) {
+                const rx = center.sx + lx * Math.cos(rad) - ly * Math.sin(rad);
+                const ry = center.sy + lx * Math.sin(rad) + ly * Math.cos(rad);
+                if (Math.hypot(sx - rx, sy - ry) <= 11) return true;
+            }
+            return false;
+        }
+
+        function handlePointerStart(clientX, clientY, button = 0) {
+            const vp = document.getElementById('canvas-viewport');
+            const rect = vp.getBoundingClientRect();
+            const sx = clientX - rect.left;
+            const sy = clientY - rect.top;
+            const tf = getViewportTransform();
+            const { wx, wy } = screenToWorld(sx, sy, tf);
+
+            if (state.panMode || spacePressed || button === 1) {
+                dragState = {
+                    mode: 'pan',
+                    startClientX: clientX,
+                    startClientY: clientY,
+                    origPanX: state.panX,
+                    origPanY: state.panY
+                };
+                return;
+            }
+
+            const pScr = worldToScreen(state.probe.x, state.probe.y, tf);
+            if (Math.hypot(sx - pScr.sx, sy - pScr.sy) <= 15) {
+                dragState = { mode: 'probe' };
+                return;
+            }
+
+            if (state.selectedObjId) {
+                const selObj = state.objects.find(o => o.id === state.selectedObjId);
+                if (selObj && hitTestResizeCorner(sx, sy, selObj, tf)) {
+                    dragState = { mode: 'resize', obj: selObj };
+                    return;
+                }
+            }
+
+            for (let i = state.objects.length - 1; i >= 0; i--) {
+                const obj = state.objects[i];
+                if (hitTestObject(wx, wy, obj)) {
+                    selectObject(obj.id);
+                    dragState = {
+                        mode: 'object',
+                        obj,
+                        startWx: wx,
+                        startWy: wy,
+                        origX: obj.x,
+                        origY: obj.y
+                    };
+                    return;
+                }
+            }
+
+            selectObject(null);
+            dragState = {
+                mode: 'pan',
+                startClientX: clientX,
+                startClientY: clientY,
+                origPanX: state.panX,
+                origPanY: state.panY
+            };
+        }
+
+        function handlePointerMove(clientX, clientY) {
+            if (!dragState) return;
+            const vp = document.getElementById('canvas-viewport');
+            const rect = vp.getBoundingClientRect();
+            const sx = clientX - rect.left;
+            const sy = clientY - rect.top;
+            const tf = getViewportTransform();
+            const { wx, wy } = screenToWorld(sx, sy, tf);
+
+            if (dragState.mode === 'probe') {
+                state.probe.x = Math.max(0.5, Math.min(WORLD_W - 0.5, wx));
+                state.probe.y = Math.max(0.5, Math.min(WORLD_H - 0.5, wy));
+            } else if (dragState.mode === 'object') {
+                dragState.obj.x = Math.round(Math.max(1, Math.min(WORLD_W - 1, dragState.origX + (wx - dragState.startWx))) * 2) / 2;
+                dragState.obj.y = Math.round(Math.max(1, Math.min(WORLD_H - 1, dragState.origY + (wy - dragState.startWy))) * 2) / 2;
+                selectObject(dragState.obj.id);
+                syncObjectsToCFD();
+            } else if (dragState.mode === 'resize') {
+                const obj = dragState.obj;
+                const rad = (obj.angle || 0) * Math.PI / 180;
+                const cosA = Math.cos(-rad);
+                const sinA = Math.sin(-rad);
+                const dx = wx - obj.x;
+                const dy = wy - obj.y;
+                const lx = Math.abs(dx * cosA - dy * sinA);
+                const ly = Math.abs(dx * sinA + dy * cosA);
+
+                obj.w = Math.max(1.0, Math.min(45, Math.round(lx * 4) / 2));
+                obj.h = Math.max(1.0, Math.min(38, Math.round(ly * 4) / 2));
+                if (obj.type === 'tree' && state.projMode === 'plan') {
+                    obj.w = obj.h = Math.max(obj.w, obj.h);
+                }
+                selectObject(obj.id);
+                syncObjectsToCFD();
+            } else if (dragState.mode === 'pan') {
+                state.panX = dragState.origPanX + (clientX - dragState.startClientX);
+                state.panY = dragState.origPanY + (clientY - dragState.startClientY);
+            }
+        }
+
+        canvas.addEventListener('mousedown', (e) => handlePointerStart(e.clientX, e.clientY, e.button));
+        window.addEventListener('mousemove', (e) => handlePointerMove(e.clientX, e.clientY));
+        window.addEventListener('mouseup', () => { dragState = null; });
+
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            setZoom(state.zoom * (e.deltaY < 0 ? 1.12 : 0.89));
+        }, { passive: false });
+
+        canvas.addEventListener('touchstart', (e) => {
+            if (e.touches.length === 2) {
+                pinchStartDist = Math.hypot(
+                    e.touches[0].clientX - e.touches[1].clientX,
+                    e.touches[0].clientY - e.touches[1].clientY
+                );
+                pinchStartZoom = state.zoom;
+                return;
+            }
+            handlePointerStart(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: false });
+
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            if (e.touches.length === 2 && pinchStartDist) {
+                const d = Math.hypot(
+                    e.touches[0].clientX - e.touches[1].clientX,
+                    e.touches[0].clientY - e.touches[1].clientY
+                );
+                setZoom(pinchStartZoom * (d / pinchStartDist));
+                return;
+            }
+            if (e.touches.length === 1) handlePointerMove(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: false });
+
+        canvas.addEventListener('touchend', () => {
+            dragState = null;
+            pinchStartDist = null;
+        });
+
+        function setZoom(z) {
+            state.zoom = Math.max(0.75, Math.min(3.5, z));
+            document.getElementById('zoom-level-text').textContent = `${Math.round(state.zoom * 100)}%`;
+        }
+
+        document.getElementById('btn-zoom-in').addEventListener('click', () => setZoom(state.zoom * 1.2));
+        document.getElementById('btn-zoom-out').addEventListener('click', () => setZoom(state.zoom / 1.2));
+        document.getElementById('btn-zoom-reset').addEventListener('click', () => {
+            state.zoom = 1.0;
+            state.panX = 0;
+            state.panY = 0;
+            document.getElementById('zoom-level-text').textContent = '100%';
+        });
+
+        // --- 9. Performance Analytics, Teaching Lab Readout & Automated Design Critique ---
+        function computeAnalytics() {
+            const scaleV = 2.1;
+            let spdSum = 0;
+            let pmSum = 0;
+            let fluidCount = 0;
+            let stagCount = 0;
+
+            for (let id = 0; id < SIZE; id++) {
+                if (solver.porosity[id] > 0) {
+                    const spd = Math.hypot(solver.u[id], solver.v[id]) * scaleV;
+                    spdSum += spd;
+                    pmSum += solver.pm[id];
+                    fluidCount++;
+                    if (spd < 0.2) stagCount++;
+                }
+            }
+
+            const meanSpd = fluidCount > 0 ? spdSum / fluidCount : 0;
+            const meanPM = fluidCount > 0 ? pmSum / fluidCount : 0;
+            const stagPct = fluidCount > 0 ? (stagCount / fluidCount) * 100 : 0;
+
+            const ps = solver.sampleWorld(state.probe.x, state.probe.y);
+            const probeVel = Math.hypot(ps.u, ps.v) * scaleV;
+            const qRef = Math.max(0.1, 0.5 * 1.18 * Math.pow(state.windSpeed, 2));
+            const probePa = ps.p * qRef * 1.35;
+            const probeCp = probePa / qRef;
+
+            const ach = Math.max(0.5, meanSpd * 3.8 + probeVel * 1.6);
+
+            if (!state.baseline) {
+                state.baseline = { meanPM: Math.max(15, meanPM), stagPct };
+            }
+            const pmReductionPct = ((state.baseline.meanPM - meanPM) / Math.max(1, state.baseline.meanPM)) * 100;
+
+            document.getElementById('metric-ach-val').textContent = ach.toFixed(1);
+            document.getElementById('bar-ach').style.width = `${Math.min(100, (ach / 16) * 100)}%`;
+            const achTag = document.getElementById('ach-status-tag');
+            if (ach >= 6.0) {
+                achTag.className = 'text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-400';
+                achTag.textContent = currentLang === 'th' ? 'ผ่านเกณฑ์' : 'Optimal';
+            } else {
+                achTag.className = 'text-[10px] font-bold px-1.5 py-0.2 rounded bg-rose-500/20 text-rose-400';
+                achTag.textContent = currentLang === 'th' ? 'ต่ำกว่าเกณฑ์' : 'Low ACH';
+            }
+
+            document.getElementById('metric-stag-val').textContent = `${stagPct.toFixed(1)}%`;
+            document.getElementById('bar-stag').style.width = `${Math.min(100, stagPct)}%`;
+
+            const pmEl = document.getElementById('metric-pm-val');
+            pmEl.textContent = `${pmReductionPct >= 0 ? '+' : ''}${pmReductionPct.toFixed(1)}%`;
+            pmEl.className = pmReductionPct >= 0
+                ? 'font-mono font-bold text-emerald-400 text-sm'
+                : 'font-mono font-bold text-rose-400 text-sm';
+            document.getElementById('metric-pm-ug').textContent = `${meanPM.toFixed(1)} µg/m³`;
+
+            document.getElementById('probe-pos-label').textContent = `X:${state.probe.x.toFixed(1)}m Y:${state.probe.y.toFixed(1)}m`;
+            document.getElementById('probe-vel-val').textContent = probeVel.toFixed(2);
+            document.getElementById('probe-press-val').textContent = `${probePa >= 0 ? '+' : ''}${probePa.toFixed(1)} Pa`;
+            document.getElementById('probe-cp-val').textContent = `Cp: ${probeCp >= 0 ? '+' : ''}${probeCp.toFixed(2)}`;
+            document.getElementById('probe-pm-val').textContent = Math.round(ps.pm);
+
+            if (state.appMode === 'lab') {
+                const sIn = solver.sampleWorld(18.0, 20.0);
+                const sMid = solver.sampleWorld(30.0, 20.0);
+                const sOut = solver.sampleWorld(42.0, 20.0);
+                document.getElementById('lab-val-inlet').textContent = `${(Math.hypot(sIn.u, sIn.v) * scaleV).toFixed(2)} m/s`;
+                document.getElementById('lab-val-center').textContent = `${(Math.hypot(sMid.u, sMid.v) * scaleV).toFixed(2)} m/s`;
+                document.getElementById('lab-val-outlet').textContent = `${(Math.hypot(sOut.u, sOut.v) * scaleV).toFixed(2)} m/s`;
+            }
+
+            generateCritique(ach, stagPct, meanPM);
+            evaluateQuests(ach, stagPct, meanPM);
+
+            return { ach, stagPct, meanPM, pmReductionPct, probeVel, probePa, probeCp, probePM: ps.pm };
+        }
+
+        function generateCritique(ach, stagPct, meanPM) {
+            const list = document.getElementById('critique-list');
+            const notes = [];
+
+            if (stagPct > 32) {
+                notes.push(currentLang === 'th'
+                    ? `⚠️ <strong>พื้นที่อับลมสูง (${stagPct.toFixed(0)}%):</strong> แนะนำให้เพิ่ม <em>ช่องเปิด/หน้าต่าง</em> แนวทแยงหรือปรับระยะห่างอาคารเพื่อลดเงาบังลม`
+                    : `⚠️ <strong>High Stagnation (${stagPct.toFixed(0)}%):</strong> Add diagonal <em>Window Openings</em> or stagger building massing.`);
+            } else {
+                notes.push(currentLang === 'th'
+                    ? `✅ <strong>การไหลเวียนอากาศทั่วถึง:</strong> พื้นที่อับลมอยู่ในระดับต่ำ (${stagPct.toFixed(0)}%) อากาศถ่ายเทได้ดี`
+                    : `✅ <strong>Good Airflow Sweep:</strong> Low stagnation (${stagPct.toFixed(0)}%) across the site.`);
+            }
+
+            if (ach < 6.0) {
+                notes.push(currentLang === 'th'
+                    ? `🌬️ <strong>อัตราหมุนเวียนอากาศต่ำ (${ach.toFixed(1)} ACH):</strong> ลองเพิ่ม <em>ครีบดักลมแนวตั้ง (Wing Walls)</em> หรือปรับขนาดช่องลมออกให้ใหญ่ขึ้น`
+                    : `🌬️ <strong>Low ACH (${ach.toFixed(1)}):</strong> Add <em>Vertical Wing Walls</em> or enlarge leeward outlet apertures.`);
+            }
+
+            if (meanPM > 35) {
+                notes.push(currentLang === 'th'
+                    ? `🌿 <strong>พบจุดสะสมฝุ่น PM 2.5 (${meanPM.toFixed(0)} µg/m³):</strong> แนะนำให้วาง <em>ต้นไม้เรขาคณิต</em> หรือ <em>แผงกรองฝุ่น</em> คั่นแนวถนน`
+                    : `🌿 <strong>PM2.5 Buildup (${meanPM.toFixed(0)} µg/m³):</strong> Place <em>Geometric Trees</em> or a <em>Filter Screen</em> upwind.`);
+            }
+
+            list.innerHTML = notes.map(n => `<div class="p-2 rounded-lg bg-arch-panel/80 border border-arch-border">${n}</div>`).join('');
+        }
+
+        // Studio Quests
+        const STUDIO_QUESTS = [
+            {
+                id: 'q1',
+                titleTh: 'ภารกิจที่ 1: เพิ่มการระบายอากาศห้องเปิดด้านเดียว (Wing Walls)',
+                titleEn: 'Quest 1: Boost Single-Sided Ventilation with Wing Walls',
+                descTh: 'เลือกกรณีศึกษาที่ 5 (ครีบดักลมแนวตั้ง) และปรับความยาวหรือมุมครีบดักลมให้ค่า ACH สูงกว่า 10.0 ครั้ง/ชม.',
+                descEn: 'Load Case #5 and adjust wing walls to achieve > 10.0 ACH.',
+                check: (m) => state.activeCaseId === 'int-wingwall' && m.ach >= 10.0,
+                completed: false
+            },
+            {
+                id: 'q2',
+                titleTh: 'ภารกิจที่ 2: ลดจุดสะสมฝุ่น PM 2.5 ด้วยแนวกันชนต้นไม้',
+                titleEn: 'Quest 2: Mitigate PM2.5 with Vegetative Shelterbelt',
+                descTh: 'วางต้นไม้เรขาคณิตหรือแผงกรองฝุ่น จนค่าฝุ่น PM 2.5 เฉลี่ยในพื้นที่ลดลงต่ำกว่า 26 µg/m³',
+                descEn: 'Use geometric trees or filter screens to keep mean PM2.5 below 26 µg/m³.',
+                check: (m) => m.meanPM < 26.0,
+                completed: false
+            },
+            {
+                id: 'q3',
+                titleTh: 'ภารกิจที่ 3: ลดพื้นที่อับลมในผังกลุ่มอาคาร',
+                titleEn: 'Quest 3: Eliminate Wind Shadows in Site Layout',
+                descTh: 'ในมุมมองผังพื้น (Plan View) ปรับผังอาคารให้สัดส่วนพื้นที่อับลม (< 0.2 m/s) น้อยกว่าร้อยละ 16',
+                descEn: 'In Plan View, keep stagnant area (< 0.2 m/s) under 16%.',
+                check: (m) => state.projMode === 'plan' && m.stagPct < 16.0,
+                completed: false
+            },
+            {
+                id: 'q4',
+                titleTh: 'ภารกิจที่ 4: ระบายความร้อนด้วยปล่องลมร้อนในรูปตัด',
+                titleEn: 'Quest 4: Trigger Roof Stack Effect in Section View',
+                descTh: 'สลับเป็นมุมมองรูปตัด (Section View) เปิด Stack Effect และทำให้ค่า ACH สูงกว่า 8.5 ครั้ง/ชม.',
+                descEn: 'Switch to Section View with Stack Effect enabled and achieve > 8.5 ACH.',
+                check: (m) => state.projMode === 'section' && state.stackEffect && m.ach >= 8.5,
+                completed: false
+            }
+        ];
+
+        function evaluateQuests(ach, stagPct, meanPM) {
+            let done = 0;
+            for (const q of STUDIO_QUESTS) {
+                if (!q.completed && q.check({ ach, stagPct, meanPM })) {
+                    q.completed = true;
+                    showToast(currentLang === 'th' ? `🎉 สำเร็จ${q.titleTh}!` : `🎉 Completed ${q.titleEn}!`);
+                }
+                if (q.completed) done++;
+            }
+            document.getElementById('quest-badge-count').textContent = `${done}/${STUDIO_QUESTS.length}`;
+        }
+
+        function renderQuestsModal() {
+            document.getElementById('quests-container').innerHTML = STUDIO_QUESTS.map(q => `
+                <div class="p-3 rounded-xl border ${q.completed ? 'border-emerald-500/50 bg-emerald-500/10' : 'border-arch-border bg-arch-panel'} flex items-start justify-between gap-3">
+                    <div class="space-y-1">
+                        <div class="text-xs font-bold ${q.completed ? 'text-emerald-400' : 'text-white'}">${currentLang === 'th' ? q.titleTh : q.titleEn}</div>
+                        <p class="text-[11px] text-arch-muted leading-relaxed">${currentLang === 'th' ? q.descTh : q.descEn}</p>
+                    </div>
+                    <span class="shrink-0 px-2.5 py-1 rounded-lg text-[10px] font-bold ${q.completed ? 'bg-emerald-500 text-white' : 'bg-arch-bg text-arch-muted border border-arch-border'}">
+                        ${q.completed ? (currentLang === 'th' ? 'สำเร็จแล้ว' : 'Passed') : (currentLang === 'th' ? 'กำลังดำเนินการ' : 'In Progress')}
+                    </span>
+                </div>
+            `).join('');
+        }
+
+        // --- 10. Real-Time Weather API (Open-Meteo CC BY 4.0) ---
+        async function fetchRealTimeWind(lat, lon, labelName) {
+            const statusText = document.getElementById('weather-status-text');
+            const liveBadge = document.getElementById('weather-live-badge');
+            statusText.textContent = currentLang === 'th' ? 'กำลังดึงข้อมูลลมจริง...' : 'Fetching wind data...';
+
+            try {
+                const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=ms`;
+                const res = await fetch(url);
+                if (!res.ok) throw new Error('Network error');
+                const data = await res.json();
+
+                const spd = Math.max(0.5, Math.min(12.0, parseFloat(data.current.wind_speed_10m)));
+                const dir = Math.round(data.current.wind_direction_10m / 5) * 5;
+
+                state.windSpeed = spd;
+                state.windDir = dir % 360;
+                document.getElementById('slider-wind-speed').value = state.windSpeed;
+                document.getElementById('slider-wind-dir').value = state.windDir;
+                updateWindHUD();
+
+                statusText.textContent = `${labelName}: ${spd.toFixed(1)} m/s @ ${state.windDir}° (Open-Meteo)`;
+                liveBadge.classList.remove('hidden');
+                showToast(currentLang === 'th'
+                    ? `อัปเดตลมจริงจาก ${labelName}: ${spd.toFixed(1)} m/s ทิศ ${state.windDir}°`
+                    : `Updated live wind for ${labelName}: ${spd.toFixed(1)} m/s @ ${state.windDir}°`);
+            } catch (err) {
+                statusText.textContent = currentLang === 'th'
+                    ? 'โหมดออฟไลน์ (ใช้ค่าลมมาตรฐาน)'
+                    : 'Offline mode: Using standard meteorological preset';
+                liveBadge.classList.add('hidden');
+            }
+        }
+
+        document.getElementById('btn-fetch-weather').addEventListener('click', () => {
+            const sel = document.getElementById('select-location');
+            const [lat, lon] = sel.value.split(',');
+            const label = sel.options[sel.selectedIndex].text.split(' ')[0];
+            fetchRealTimeWind(lat, lon, label);
+        });
+
+        document.getElementById('btn-gps-weather').addEventListener('click', () => {
+            if (!navigator.geolocation) return;
+            navigator.geolocation.getCurrentPosition(
+                (pos) => fetchRealTimeWind(pos.coords.latitude.toFixed(4), pos.coords.longitude.toFixed(4), 'GPS Location'),
+                () => showToast(currentLang === 'th' ? 'ไม่สามารถเข้าถึงพิกัด GPS ได้' : 'GPS permission denied')
+            );
+        });
+
+        // --- 11. Sketch-to-CFD Image Scanner ---
+        let loadedScanImage = null;
+        const scanCanvas = document.getElementById('scan-preview-canvas');
+        const scanCtx = scanCanvas.getContext('2d');
+
+        function processScanPreview() {
+            if (!loadedScanImage) return;
+            const thresh = parseInt(document.getElementById('slider-scan-thresh').value);
+            const invert = document.getElementById('chk-scan-invert').checked;
+
+            scanCtx.fillStyle = '#FFFFFF';
+            scanCtx.fillRect(0, 0, COLS, ROWS);
+            scanCtx.drawImage(loadedScanImage, 0, 0, COLS, ROWS);
+
+            const imgData = scanCtx.getImageData(0, 0, COLS, ROWS);
+            const d = imgData.data;
+            for (let i = 0; i < d.length; i += 4) {
+                const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                const isWall = invert ? (gray > thresh) : (gray < thresh);
+                if (isWall) {
+                    d[i] = 249; d[i + 1] = 115; d[i + 2] = 22; d[i + 3] = 255;
+                } else {
+                    d[i] = 11; d[i + 1] = 14; d[i + 2] = 20; d[i + 3] = 255;
+                }
+            }
+            scanCtx.putImageData(imgData, 0, 0);
+        }
+
+        function handleScanFile(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const img = new Image();
+                img.onload = () => {
+                    loadedScanImage = img;
+                    scanCanvas.width = COLS;
+                    scanCanvas.height = ROWS;
+                    processScanPreview();
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        document.getElementById('input-scan-file').addEventListener('change', handleScanFile);
+        document.getElementById('input-scan-camera').addEventListener('change', handleScanFile);
+        document.getElementById('slider-scan-thresh').addEventListener('input', (e) => {
+            document.getElementById('val-scan-thresh').textContent = e.target.value;
+            processScanPreview();
+        });
+        document.getElementById('chk-scan-invert').addEventListener('change', processScanPreview);
+
+        document.getElementById('btn-scan-despeckle').addEventListener('click', () => {
+            if (!loadedScanImage) return;
+            const imgData = scanCtx.getImageData(0, 0, COLS, ROWS);
+            const d = imgData.data;
+            const copy = new Uint8ClampedArray(d);
+            for (let j = 1; j < ROWS - 1; j++) {
+                for (let i = 1; i < COLS - 1; i++) {
+                    const idx = (i + j * COLS) * 4;
+                    if (copy[idx] > 200) {
+                        let n = 0;
+                        for (let dy = -1; dy <= 1; dy++) {
+                            for (let dx = -1; dx <= 1; dx++) {
+                                if ((dx || dy) && copy[((i + dx) + (j + dy) * COLS) * 4] > 200) n++;
+                            }
+                        }
+                        if (n <= 1) { d[idx] = 11; d[idx + 1] = 14; d[idx + 2] = 20; }
+                    }
+                }
+            }
+            scanCtx.putImageData(imgData, 0, 0);
+        });
+
+        document.getElementById('btn-apply-scan').addEventListener('click', () => {
+            if (!loadedScanImage) {
+                showToast(currentLang === 'th' ? 'กรุณาเลือกภาพหรือถ่ายภาพก่อนนำเข้า' : 'Please select or capture an image first');
+                return;
+            }
+            const targetView = document.getElementById('select-scan-view').value;
+            setProjectionMode(targetView, false);
+
+            const newWalls = [];
+            const imgData = scanCtx.getImageData(0, 0, COLS, ROWS).data;
+            for (let j = 6; j < ROWS - 6; j += 2) {
+                let runStart = -1;
+                for (let i = 6; i < COLS - 6; i++) {
+                    const isWall = imgData[(i + j * COLS) * 4] > 200;
+                    if (isWall && runStart === -1) runStart = i;
+                    else if ((!isWall || i === COLS - 7) && runStart !== -1) {
+                        const runLen = i - runStart;
+                        if (runLen >= 2) {
+                            const wx = ((runStart + runLen / 2) / COLS) * WORLD_W;
+                            const wy = ((j + 1) / ROWS) * WORLD_H;
+                            const ww = Math.max(1.0, (runLen / COLS) * WORLD_W);
+                            newWalls.push(createArchObject('wall', wx, wy, ww, 1.0, 0));
+                        }
+                        runStart = -1;
+                    }
+                }
+            }
+
+            state.objects = newWalls.slice(0, 120);
+            selectObject(null);
+            syncObjectsToCFD();
+            state.baseline = null;
+            document.getElementById('modal-scanner').classList.add('hidden');
+            document.getElementById('modal-scanner').classList.remove('flex');
+            showToast(currentLang === 'th' ? 'แปลงภาพสแกนเป็นผนังอาคารเรียบร้อยแล้ว (คลิกแก้ไขแต่ละชิ้นได้)' : 'Converted scan into editable parametric wall objects');
+        });
+
+        // --- 12. Remaining UI Controls & PNG Summary Card Export ---
+        function updateWindHUD() {
+            const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+            const card = dirs[Math.round(state.windDir / 45) % 8];
+            document.getElementById('val-wind-speed').textContent = `${state.windSpeed.toFixed(1)} m/s`;
+            document.getElementById('val-wind-dir').textContent = `${state.windDir}° (${card})`;
+            document.getElementById('hud-wind-badge').textContent = `${state.windSpeed.toFixed(1)} m/s @ ${state.windDir}°`;
+            document.getElementById('compass-needle').style.transform = `rotate(${state.windDir}deg)`;
+        }
+
+        document.getElementById('slider-wind-speed').addEventListener('input', (e) => {
+            state.windSpeed = parseFloat(e.target.value);
+            updateWindHUD();
+        });
+
+        document.getElementById('slider-wind-dir').addEventListener('input', (e) => {
+            state.windDir = parseInt(e.target.value);
+            updateWindHUD();
+        });
+
+        document.querySelectorAll('.monsoon-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.windDir = parseInt(btn.dataset.angle);
+                document.getElementById('slider-wind-dir').value = state.windDir;
+                updateWindHUD();
+            });
+        });
+
+        document.getElementById('select-urban-context').addEventListener('change', (e) => {
+            state.urbanContext = e.target.value;
+            syncObjectsToCFD();
+            state.baseline = null;
+        });
+
+        document.getElementById('chk-ambient-pm').addEventListener('change', (e) => { state.ambientPM = e.target.checked; });
+        document.getElementById('chk-stack-effect').addEventListener('change', (e) => { state.stackEffect = e.target.checked; });
+        document.getElementById('chk-show-arrows').addEventListener('change', (e) => { state.showArrows = e.target.checked; });
+
+        document.getElementById('btn-reset-fluid').addEventListener('click', () => {
+            solver.resetFields();
+            for (let i = 0; i < 20; i++) {
+                solver.step(state.windSpeed, state.windDir, state.projMode, state.stackEffect, state.ambientPM);
+            }
+            seedAllStreamlines();
+            showToast(currentLang === 'th' ? 'รีเซ็ตสนามการไหลเรียบร้อยแล้ว' : 'Fluid field reset');
+        });
+
+        document.getElementById('btn-play-pause').addEventListener('click', () => {
+            state.isPlaying = !state.isPlaying;
+            document.getElementById('icon-play-pause').className = state.isPlaying
+                ? 'fa-solid fa-pause text-xs'
+                : 'fa-solid fa-play text-xs text-arch-orange';
+        });
+
+        document.querySelectorAll('.vis-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.vis-btn').forEach(b => {
+                    b.classList.remove('active', 'bg-arch-orange', 'text-white', 'shadow-sm');
+                    b.classList.add('bg-arch-panel', 'text-arch-muted');
+                });
+                btn.classList.add('active', 'bg-arch-orange', 'text-white', 'shadow-sm');
+                btn.classList.remove('bg-arch-panel', 'text-arch-muted');
+                state.visMode = btn.dataset.vis;
+
+                const lbl = document.getElementById('legend-label');
+                const bar = document.getElementById('legend-bar');
+                const scl = document.getElementById('legend-scale');
+                const desc = document.getElementById('hud-vis-desc');
+
+                if (state.visMode === 'pressure') {
+                    lbl.textContent = currentLang === 'th' ? 'ความดันลม (Pa):' : 'Static Pressure (Pa):';
+                    bar.style.background = 'linear-gradient(to right, #06b6d4, #141923, #f97316)';
+                    scl.innerHTML = '<span>-20 Pa</span><span>-10</span><span>0 Pa</span><span>+10</span><span>+20 Pa</span>';
+                    desc.textContent = currentLang === 'th' ? 'สนามความดันลมแยกชั้น (+Pa ปะทะลม / -Pa ดูดอากาศท้ายลม)' : 'Clean Static Pressure Field (+Pa Windward / -Pa Leeward)';
+                } else if (state.visMode === 'pm25') {
+                    lbl.textContent = currentLang === 'th' ? 'ความเข้มข้น PM 2.5 (µg/m³):' : 'PM2.5 Density (µg/m³):';
+                    bar.style.background = 'linear-gradient(to right, #0c2337, #f2b414, #ff3c32, #c314b4)';
+                    scl.innerHTML = '<span>10</span><span>25</span><span>50</span><span>75</span><span>100+</span>';
+                    desc.textContent = currentLang === 'th' ? 'การกระจายตัวและจุดอับสะสมฝุ่นละออง PM 2.5' : 'PM2.5 Dispersion & Stagnation Hotspots';
+                } else if (state.visMode === 'velocity') {
+                    lbl.textContent = currentLang === 'th' ? 'ความเร็วลม (m/s):' : 'Wind Speed (m/s):';
+                    bar.style.background = 'linear-gradient(to right, #0e182d, #0284c7, #10b981, #facc15, #ef4444)';
+                    scl.innerHTML = '<span>0.0</span><span>1.8</span><span>3.6</span><span>5.4</span><span>7.5+</span>';
+                    desc.textContent = currentLang === 'th' ? 'แถบสีความเร็วลมแยกชั้น (Velocity Speed Heatmap)' : 'Separated Wind Velocity Heatmap';
+                } else {
+                    lbl.textContent = currentLang === 'th' ? 'ความเร็วเส้นกระแสลม (m/s):' : 'Streamline Speed (m/s):';
+                    bar.style.background = 'linear-gradient(to right, #38bdf8, #34d399, #facc15, #f97316)';
+                    scl.innerHTML = '<span>0.0</span><span>1.5</span><span>3.0</span><span>4.5</span><span>6.0+</span>';
+                    desc.textContent = currentLang === 'th' ? 'เส้นกระแสลมต่อเนื่องและลูกศรแสดงทิศทางความเร็ว' : 'Smooth Streamline Ribbons & Directional Vector Arrows';
+                }
+            });
+        });
+
+        function setProjectionMode(mode, loadDefaultCase = true) {
+            state.projMode = mode;
+            const bPlan = document.getElementById('btn-view-plan');
+            const bSec = document.getElementById('btn-view-section');
+            const stackBox = document.getElementById('stack-effect-box');
+
+            if (mode === 'plan') {
+                bPlan.className = 'p-2.5 rounded-xl border border-arch-orange bg-arch-orange/15 text-left transition flex flex-col gap-0.5';
+                bSec.className = 'p-2.5 rounded-xl border border-arch-border bg-arch-panel hover:border-arch-muted/50 text-left transition flex flex-col gap-0.5';
+                stackBox.classList.add('hidden');
+                document.getElementById('hud-proj-badge').textContent = 'PLAN VIEW';
+            } else {
+                bSec.className = 'p-2.5 rounded-xl border border-arch-cyan bg-arch-cyan/15 text-left transition flex flex-col gap-0.5';
+                bPlan.className = 'p-2.5 rounded-xl border border-arch-border bg-arch-panel hover:border-arch-muted/50 text-left transition flex flex-col gap-0.5';
+                stackBox.classList.remove('hidden');
+                document.getElementById('hud-proj-badge').textContent = 'SECTION VIEW';
+            }
+
+            if (loadDefaultCase) {
+                const match = CASE_STUDIES.find(c => c.proj === mode);
+                if (match) loadCaseStudy(match.id);
+            }
+        }
+
+        document.getElementById('btn-view-plan').addEventListener('click', () => setProjectionMode('plan', true));
+        document.getElementById('btn-view-section').addEventListener('click', () => setProjectionMode('section', true));
+
+        function populateCaseStudies() {
+            const sel = document.getElementById('select-case-study');
+            const prevVal = sel.value || state.activeCaseId;
+            sel.innerHTML = '';
+            CASE_STUDIES.forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c.id;
+                opt.textContent = currentLang === 'th' ? c.titleTh : c.titleEn;
+                sel.appendChild(opt);
+            });
+            sel.value = prevVal;
+        }
+
+        function updateCaseStudyDisplay() {
+            const c = CASE_STUDIES.find(item => item.id === state.activeCaseId) || CASE_STUDIES[0];
+            document.getElementById('case-category-tag').textContent = currentLang === 'th' ? c.catTh : c.catEn;
+            document.getElementById('case-title').textContent = currentLang === 'th' ? c.titleTh : c.titleEn;
+            document.getElementById('case-theory').textContent = currentLang === 'th' ? c.theoryTh : c.theoryEn;
+            document.getElementById('case-citation').textContent = c.citation;
+        }
+
+        function loadCaseStudy(caseId) {
+            const c = CASE_STUDIES.find(item => item.id === caseId);
+            if (!c) return;
+            state.activeCaseId = c.id;
+            document.getElementById('select-case-study').value = c.id;
+
+            setProjectionMode(c.proj, false);
+            state.windSpeed = c.windSpeed;
+            state.windDir = c.windDir;
+            state.urbanContext = c.context;
+            document.getElementById('select-urban-context').value = c.context;
+            document.getElementById('slider-wind-speed').value = c.windSpeed;
+            document.getElementById('slider-wind-dir').value = c.windDir;
+            updateWindHUD();
+
+            state.objects = c.build();
+            selectObject(null);
+            syncObjectsToCFD();
+            state.baseline = null;
+            updateCaseStudyDisplay();
+        }
+
+        document.getElementById('select-case-study').addEventListener('change', (e) => loadCaseStudy(e.target.value));
+        document.getElementById('btn-set-baseline').addEventListener('click', () => {
+            state.baseline = null;
+            computeAnalytics();
+            showToast(currentLang === 'th' ? 'บันทึกค่าฐาน (Baseline) ปัจจุบันสำหรับเปรียบเทียบแล้ว' : 'Current metrics saved as baseline');
+        });
+
+        document.getElementById('btn-open-scanner').addEventListener('click', () => {
+            document.getElementById('modal-scanner').classList.remove('hidden');
+            document.getElementById('modal-scanner').classList.add('flex');
+        });
+        ['btn-close-scanner', 'btn-cancel-scanner'].forEach(id => {
+            document.getElementById(id).addEventListener('click', () => {
+                document.getElementById('modal-scanner').classList.add('hidden');
+                document.getElementById('modal-scanner').classList.remove('flex');
+            });
+        });
+
+        document.getElementById('btn-open-quests').addEventListener('click', () => {
+            renderQuestsModal();
+            document.getElementById('modal-quests').classList.remove('hidden');
+            document.getElementById('modal-quests').classList.add('flex');
+        });
+        document.getElementById('btn-close-quests').addEventListener('click', () => {
+            document.getElementById('modal-quests').classList.add('hidden');
+            document.getElementById('modal-quests').classList.remove('flex');
+        });
+
+        document.getElementById('btn-lang').addEventListener('click', () => {
+            setLanguage(currentLang === 'th' ? 'en' : 'th');
+        });
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast-banner');
+            document.getElementById('toast-message').textContent = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => toast.classList.add('translate-y-20', 'opacity-0'), 3200);
+        }
+
+        // Export High-Resolution Presentation PNG Card (True 1:1 Aspect Ratio)
+        document.getElementById('btn-export-card').addEventListener('click', () => {
+            const metrics = computeAnalytics();
+            const cStudy = CASE_STUDIES.find(c => c.id === state.activeCaseId) || CASE_STUDIES[0];
+
+            const card = document.createElement('canvas');
+            const CW = 1440;
+            const CH = 860;
+            card.width = CW;
+            card.height = CH;
+            const g = card.getContext('2d');
+
+            g.fillStyle = '#0B0E14';
+            g.fillRect(0, 0, CW, CH);
+
+            g.fillStyle = '#131720';
+            g.fillRect(0, 0, CW, 82);
+            g.fillStyle = '#F97316';
+            g.fillRect(36, 19, 44, 44);
+            g.fillStyle = '#FFFFFF';
+            g.font = 'bold 19px "Prompt", sans-serif';
+            g.fillText('AFC', 40, 48);
+
+            g.font = 'bold 21px "Prompt", sans-serif';
+            g.fillText('AeroFlow Craft : AFC — การ์ดสรุปผลการวิเคราะห์พลศาสตร์ของไหลและฝุ่นละออง PM 2.5', 96, 40);
+            g.fillStyle = '#94A3B8';
+            g.font = '13px "IBM Plex Sans Thai", sans-serif';
+            const modeLabelMap = {
+                streamlines: 'โหมดเส้นกระแสลมและลูกศรเวกเตอร์ (Smooth Streamlines & Arrows)',
+                velocity: 'โหมดแถบสีความเร็วลม (Velocity Speed Heatmap m/s)',
+                pressure: 'โหมดสนามความดันลม (Static Pressure ±Pa)',
+                pm25: 'โหมดการกระจายและจุดสะสมฝุ่น PM 2.5 (µg/m³)'
+            };
+            g.fillText(`${modeLabelMap[state.visMode]}  |  ระนาบ: ${state.projMode.toUpperCase()}  |  ลมปะทะ: ${state.windSpeed.toFixed(1)} m/s @ ${state.windDir}°`, 96, 63);
+
+            const boxX = 36, boxY = 104, boxW = 930, boxH = 620;
+            g.fillStyle = '#07090E';
+            g.fillRect(boxX, boxY, boxW, boxH);
+            const srcRatio = canvas.width / canvas.height;
+            const dstRatio = boxW / boxH;
+            let drawW = boxW, drawH = boxH, drawX = boxX, drawY = boxY;
+            if (srcRatio > dstRatio) {
+                drawH = boxW / srcRatio;
+                drawY = boxY + (boxH - drawH) / 2;
+            } else {
+                drawW = boxH * srcRatio;
+                drawX = boxX + (boxW - drawW) / 2;
+            }
+            g.drawImage(canvas, drawX, drawY, drawW, drawH);
+            g.strokeStyle = '#283142';
+            g.lineWidth = 2;
+            g.strokeRect(boxX, boxY, boxW, boxH);
+
+            const compX = 918, compY = 152, compR = 26;
+            g.save();
+            g.beginPath();
+            g.arc(compX, compY, compR, 0, Math.PI * 2);
+            g.fillStyle = 'rgba(19, 23, 32, 0.92)';
+            g.fill();
+            g.strokeStyle = '#F97316';
+            g.lineWidth = 1.5;
+            g.stroke();
+            g.fillStyle = '#F97316';
+            g.font = 'bold 10px "JetBrains Mono", monospace';
+            g.fillText('N', compX - 3, compY - 14);
+            g.translate(compX, compY);
+            g.rotate(state.windDir * Math.PI / 180);
+            g.strokeStyle = '#06B6D4';
+            g.lineWidth = 2.5;
+            g.beginPath();
+            g.moveTo(0, 14);
+            g.lineTo(0, -14);
+            g.stroke();
+            g.restore();
+
+            g.fillStyle = '#131720';
+            g.fillRect(986, 104, 418, 620);
+            g.strokeRect(986, 104, 418, 620);
+
+            g.fillStyle = '#F97316';
+            g.font = 'bold 16px "Prompt", sans-serif';
+            g.fillText('สรุปตัวชี้วัดสมรรถนะทางสถาปัตยกรรม', 1008, 140);
+
+            const rowsData = [
+                ['อัตราการหมุนเวียนอากาศ (ACH):', `${metrics.ach.toFixed(1)} ครั้ง/ชม. (เกณฑ์ 6–12 ACH)`],
+                ['สัดส่วนพื้นที่อับลม (< 0.2 m/s):', `${metrics.stagPct.toFixed(1)} %`],
+                ['ความเข้มข้นฝุ่น PM 2.5 เฉลี่ย:', `${metrics.meanPM.toFixed(1)} µg/m³ (${metrics.pmReductionPct >= 0 ? '+' : ''}${metrics.pmReductionPct.toFixed(1)}%)`],
+                ['ความเร็วลม ณ จุดวัด (Probe):', `${metrics.probeVel.toFixed(2)} m/s`],
+                ['ความดันลม ณ จุดวัด (Probe):', `${metrics.probePa >= 0 ? '+' : ''}${metrics.probePa.toFixed(1)} Pa (Cp: ${metrics.probeCp.toFixed(2)})`],
+                ['ฝุ่น PM 2.5 ณ จุดวัด (Probe):', `${Math.round(metrics.probePM)} µg/m³`],
+                ['หัวข้อกรณีศึกษา / บทเรียน:', `${state.appMode === 'lab' ? TEACHING_LESSONS[state.activeLessonId].citation.slice(0, 42) : cStudy.titleTh}`]
+            ];
+
+            let yCursor = 180;
+            rowsData.forEach(([k, v]) => {
+                g.fillStyle = '#94A3B8';
+                g.font = '13px "IBM Plex Sans Thai", sans-serif';
+                g.fillText(k, 1008, yCursor);
+                g.fillStyle = '#FFFFFF';
+                g.font = 'bold 15px "IBM Plex Sans Thai", sans-serif';
+                g.fillText(v.slice(0, 44), 1008, yCursor + 21);
+                yCursor += 63;
+            });
+
+            g.fillStyle = '#131720';
+            g.fillRect(0, 750, CW, 110);
+            g.fillStyle = '#E2E8F0';
+            g.font = 'bold 14px "IBM Plex Sans Thai", sans-serif';
+            g.fillText('พัฒนาเพื่อการศึกษาโดย อาจารย์ณัชชา โลหะพิริยกุล สาขาวิชาสถาปัตยกรรม มหาวิทยาลัยเทคโนโลยีราชมงคลสุวรรณภูมิ (ArchCraft Studio Ecosystem)', 36, 785);
+            g.fillStyle = '#94A3B8';
+            g.font = '12px "IBM Plex Sans Thai", sans-serif';
+            g.fillText('*หมายเหตุข้อจำกัดทางวิชาการ: ผลลัพธ์นี้เป็นการจำลองพลศาสตร์ของไหล 2 มิติเบื้องต้น (2D Eulerian Navier-Stokes Approximation) เพื่อการศึกษาและการออกแบบแนวความคิด', 36, 811);
+            g.fillText('ไม่สามารถใช้ทดแทนการวิเคราะห์ CFD 3 มิติเต็มรูปแบบในงานวิศวกรรมขั้นรายละเอียดได้ | ข้อมูลภูมิอากาศอ้างอิงจาก Open-Meteo (CC BY 4.0)', 36, 832);
+
+            const link = document.createElement('a');
+            link.download = `AFC-Summary-${state.visMode}-${Date.now()}.png`;
+            link.href = card.toDataURL('image/png');
+            link.click();
+            showToast(currentLang === 'th' ? 'บันทึกการ์ดสรุปผล PNG เรียบร้อยแล้ว' : 'Exported presentation summary card PNG');
+        });
+
+        // --- 13. Guaranteed Immediate Initialization & Animation Loop ---
+        let frameTicker = 0;
+        let hasInitialized = false;
+
+        function animateLoop() {
+            if (state.isPlaying) {
+                solver.step(state.windSpeed, state.windDir, state.projMode, state.stackEffect, state.ambientPM);
+            }
+            renderViewport();
+
+            frameTicker++;
+            if (frameTicker % 8 === 0) {
+                computeAnalytics();
+            }
+            requestAnimationFrame(animateLoop);
+        }
+
+        function bootApplication() {
+            if (hasInitialized) {
+                syncCanvasSize();
+                renderViewport();
+                return;
+            }
+            hasInitialized = true;
+
+            syncCanvasSize();
+            populateCaseStudies();
+            loadCaseStudy('urban-staggered');
+
+            // Run 40 warm-up Eulerian CFD steps & pre-seed streamline ribbons for instant frame-0 display
+            for (let i = 0; i < 40; i++) {
+                solver.step(state.windSpeed, state.windDir, state.projMode, state.stackEffect, state.ambientPM);
+            }
+            seedAllStreamlines();
+            computeAnalytics();
+            renderViewport();
+            animateLoop();
+        }
+
+        document.addEventListener('DOMContentLoaded', bootApplication);
+        window.addEventListener('load', bootApplication);
+        if (document.readyState === 'complete' || document.readyState === 'interactive') {
+            bootApplication();
+        }
+    </script>
+</body>
+                                                                                          </html>
